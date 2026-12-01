@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:canvas_detect/canvas_detect.dart';
+import 'package:filbert/core/auth/auth_service.dart';
 import 'package:filbert/features/autocrop/canvas_detection.dart';
+import 'package:filbert/features/photos/data/google_photos_import.dart';
 import 'package:filbert/features/photos/data/image_renderer.dart';
 import 'package:filbert/features/photos/data/image_repository.dart';
 import 'package:filbert/features/photos/data/pending_capture.dart';
@@ -356,5 +358,38 @@ class FakeCanvasDetection implements CanvasDetection {
     requests.add('${image.id} hint=$aspectHint');
     if (error != null) throw error!;
     return result;
+  }
+}
+
+/// Google Photos picking whose progress each test sends through [progress].
+class FakeGooglePhotosImport implements GooglePhotosImport {
+  /// Whether the user signs in and grants access.
+  bool connects = true;
+
+  /// Set to make sign-in fail.
+  AuthFailed? connectFailure;
+
+  /// The current pick's progress; a new one per [pick].
+  StreamController<GooglePhotosProgress> progress = StreamController();
+
+  /// What happened, in order: `connect`, `pick single=…`, `reopen <uri>`,
+  /// `cancelled`.
+  final calls = <String>[];
+
+  @override
+  Future<bool> connect() async {
+    calls.add('connect');
+    if (connectFailure case final f?) throw f;
+    return connects;
+  }
+
+  @override
+  Future<void> reopen(Uri pickerUri) async => calls.add('reopen $pickerUri');
+
+  @override
+  Stream<GooglePhotosProgress> pick({bool single = false}) {
+    calls.add('pick single=$single');
+    progress = StreamController(onCancel: () => calls.add('cancelled'));
+    return progress.stream;
   }
 }

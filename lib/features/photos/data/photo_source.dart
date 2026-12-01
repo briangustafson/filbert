@@ -16,10 +16,15 @@ class PickedPhoto {
     required this.path,
     required this.origin,
     this.temporary = true,
+    this.capturedAt,
   });
 
   final String path;
   final ImageOrigin origin;
+
+  /// When it was taken, from its source (Google Photos' `createTime`); used
+  /// only when the file's own metadata has no date.
+  final DateTime? capturedAt;
 
   /// True for a copy made for Filbert (Android's picker and camera); false
   /// for the user's own file (the macOS file picker, a drop, an export),

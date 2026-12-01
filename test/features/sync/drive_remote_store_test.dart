@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:filbert/core/auth/auth_service.dart';
-import 'package:filbert/features/sync/data/drive_client.dart';
+import 'package:filbert/core/auth/google_auth_client.dart';
 import 'package:filbert/features/sync/data/drive_remote_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -314,13 +314,14 @@ void main() {
     expect(appPropertiesOf('manifest.json'), isNull);
   });
 
-  group('DriveAuthClient', () {
+  group('GoogleAuthClient', () {
     late _TokenAuth auth;
     late List<String?> sentTokens;
     late int status;
 
-    DriveAuthClient client() => DriveAuthClient(
+    GoogleAuthClient client() => GoogleAuthClient(
       auth,
+      scope: driveAppDataScope,
       inner: MockClient((r) async {
         sentTokens.add(r.headers['authorization']);
         expect(r.body, 'payload', reason: 'body sent again after a 401');
@@ -337,6 +338,7 @@ void main() {
     test('adds the access token', () async {
       await client().post(Uri.parse('https://example.com'), body: 'payload');
       expect(sentTokens, ['Bearer t1']);
+      expect(auth.scopes, [driveAppDataScope]);
     });
 
     test('after a 401, drops the token and retries once', () async {
@@ -354,7 +356,7 @@ void main() {
       auth.tokens.clear();
       await expectLater(
         client().post(Uri.parse('https://example.com'), body: 'payload'),
-        throwsA(isA<DriveNotAuthorized>()),
+        throwsA(isA<GoogleNotAuthorized>()),
       );
       expect(sentTokens, isEmpty);
     });
@@ -365,12 +367,16 @@ void main() {
 class _TokenAuth implements AuthService {
   final tokens = ['t1', 't2'];
   final cleared = <String>[];
+  final scopes = <String>[];
 
   @override
-  Future<String?> driveAccessToken() async => tokens.firstOrNull;
+  Future<String?> accessToken(String scope) async {
+    scopes.add(scope);
+    return tokens.firstOrNull;
+  }
 
   @override
-  Future<void> clearDriveToken(String accessToken) async {
+  Future<void> clearToken(String accessToken) async {
     cleared.add(accessToken);
     tokens.remove(accessToken);
   }
@@ -379,10 +385,11 @@ class _TokenAuth implements AuthService {
   Future<AuthAccount?> restore() => throw UnimplementedError();
 
   @override
-  Future<AuthAccount> signIn() => throw UnimplementedError();
+  Future<AuthAccount> signIn({required String scope}) =>
+      throw UnimplementedError();
 
   @override
-  Future<bool> authorizeDrive() => throw UnimplementedError();
+  Future<bool> authorize(String scope) => throw UnimplementedError();
 
   @override
   Future<void> signOut() => throw UnimplementedError();

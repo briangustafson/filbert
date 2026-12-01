@@ -217,7 +217,7 @@ void main() {
       () async {
         final store = newDevice();
         await store.write(project());
-        await store.write(image(source: 'googlePhotos'));
+        await store.write(image(source: 'instagram'));
         final row = await store.db.select(store.db.images).getSingle();
         expect(row.source, ImageOrigin.device);
       },

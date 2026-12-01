@@ -9,9 +9,9 @@ part of 'sync_controller.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// Runs sync passes (m3-design §6.6): at launch and when sync is turned on,
-/// when the app comes back to the front, 5 s after the last local change,
-/// every 15 minutes, and on Sync now. One pass at a time; a trigger during
-/// a pass queues one more. After a failure, the automatic triggers back off
+/// when the app comes back to the front or goes to the background, 5 s
+/// after the last local change, every 15 minutes, and on Sync now. One pass
+/// at a time; a trigger during a pass queues one more. After a failure, the automatic triggers back off
 /// from 30 s up to 15 minutes; Sync now and coming back always try at once.
 /// A finished pass starts the downloads and, daily, the Drive purge.
 
@@ -19,17 +19,17 @@ part of 'sync_controller.dart';
 final syncControllerProvider = SyncControllerProvider._();
 
 /// Runs sync passes (m3-design §6.6): at launch and when sync is turned on,
-/// when the app comes back to the front, 5 s after the last local change,
-/// every 15 minutes, and on Sync now. One pass at a time; a trigger during
-/// a pass queues one more. After a failure, the automatic triggers back off
+/// when the app comes back to the front or goes to the background, 5 s
+/// after the last local change, every 15 minutes, and on Sync now. One pass
+/// at a time; a trigger during a pass queues one more. After a failure, the automatic triggers back off
 /// from 30 s up to 15 minutes; Sync now and coming back always try at once.
 /// A finished pass starts the downloads and, daily, the Drive purge.
 final class SyncControllerProvider
     extends $NotifierProvider<SyncController, SyncStatus> {
   /// Runs sync passes (m3-design §6.6): at launch and when sync is turned on,
-  /// when the app comes back to the front, 5 s after the last local change,
-  /// every 15 minutes, and on Sync now. One pass at a time; a trigger during
-  /// a pass queues one more. After a failure, the automatic triggers back off
+  /// when the app comes back to the front or goes to the background, 5 s
+  /// after the last local change, every 15 minutes, and on Sync now. One pass
+  /// at a time; a trigger during a pass queues one more. After a failure, the automatic triggers back off
   /// from 30 s up to 15 minutes; Sync now and coming back always try at once.
   /// A finished pass starts the downloads and, daily, the Drive purge.
   SyncControllerProvider._()
@@ -59,12 +59,12 @@ final class SyncControllerProvider
   }
 }
 
-String _$syncControllerHash() => r'e428351644972ef0d9114afd937e136c32fa5cbb';
+String _$syncControllerHash() => r'9ece174d6959871d1b4c5421d5c0cc7d4d16ceb6';
 
 /// Runs sync passes (m3-design §6.6): at launch and when sync is turned on,
-/// when the app comes back to the front, 5 s after the last local change,
-/// every 15 minutes, and on Sync now. One pass at a time; a trigger during
-/// a pass queues one more. After a failure, the automatic triggers back off
+/// when the app comes back to the front or goes to the background, 5 s
+/// after the last local change, every 15 minutes, and on Sync now. One pass
+/// at a time; a trigger during a pass queues one more. After a failure, the automatic triggers back off
 /// from 30 s up to 15 minutes; Sync now and coming back always try at once.
 /// A finished pass starts the downloads and, daily, the Drive purge.
 

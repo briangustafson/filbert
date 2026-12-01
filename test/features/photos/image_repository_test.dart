@@ -174,6 +174,29 @@ void main() {
       expect(await live(), [image]);
     });
 
+    test('the source\'s date fills in only when the file has none', () async {
+      final googleDate = DateTime.utc(2026, 10, 4, 15, 20);
+      PickedPhoto fromGoogle(String fixture) {
+        final p = photo(fixture, origin: ImageOrigin.googlePhotos);
+        return PickedPhoto(
+          path: p.path,
+          origin: p.origin,
+          capturedAt: googleDate,
+        );
+      }
+
+      final results = await images.import(projectId, [
+        fromGoogle('no_exif.jpg'),
+        fromGoogle('orientation_6.jpg'),
+      ]);
+      final [undated, dated] = [
+        for (final r in results) (r as ImportSuccess).image,
+      ];
+      expect(undated.origin, ImageOrigin.googlePhotos);
+      expect(undated.capturedAt, googleDate);
+      expect(dated.capturedAt, DateTime(2026, 3, 5, 14).toUtc());
+    });
+
     test('deletes the picked temp files', () async {
       final p = photo('no_exif.jpg');
       await images.import(projectId, [p]);

@@ -22,15 +22,19 @@ class FakeAuthService implements AuthService {
   /// Whether the user grants Drive access.
   bool grantsDrive = true;
 
-  /// What the user was asked, in order: `signIn`, `drive`, `signOut`.
+  /// Whether the user grants Google Photos access.
+  bool grantsPhotos = true;
+
+  /// What the user was asked, in order: `signIn` (or `signIn photos`),
+  /// `drive`, `photos`, `signOut`.
   final calls = <String>[];
 
   @override
   Future<AuthAccount?> restore() async => signedIn;
 
   @override
-  Future<AuthAccount> signIn() async {
-    calls.add('signIn');
+  Future<AuthAccount> signIn({required String scope}) async {
+    calls.add(scope == photosPickerScope ? 'signIn photos' : 'signIn');
     if (failure case final f?) throw f;
     final account = picks;
     if (account == null) throw const AuthCancelled();
@@ -38,21 +42,24 @@ class FakeAuthService implements AuthService {
   }
 
   @override
-  Future<bool> authorizeDrive() async {
-    calls.add('drive');
-    return grantsDrive;
+  Future<bool> authorize(String scope) async {
+    final photos = scope == photosPickerScope;
+    calls.add(photos ? 'photos' : 'drive');
+    return photos ? grantsPhotos : grantsDrive;
   }
 
   @override
-  Future<String?> driveAccessToken() async =>
-      signedIn != null && grantsDrive ? 'token' : null;
+  Future<String?> accessToken(String scope) async =>
+      signedIn != null &&
+          (scope == photosPickerScope ? grantsPhotos : grantsDrive)
+      ? 'token'
+      : null;
 
   /// Tokens Drive refused.
   final cleared = <String>[];
 
   @override
-  Future<void> clearDriveToken(String accessToken) async =>
-      cleared.add(accessToken);
+  Future<void> clearToken(String accessToken) async => cleared.add(accessToken);
 
   @override
   Future<void> signOut() async {

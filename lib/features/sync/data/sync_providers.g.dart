@@ -101,7 +101,7 @@ final class RemoteStoreProvider
   }
 }
 
-String _$remoteStoreHash() => r'ac05808e0f2d6a8705632f7f12c3de479af22227';
+String _$remoteStoreHash() => r'9ef9a3d3d158c9513e3eaab87279a612e8c5ed9c';
 
 /// One sync pass between this device and Drive. The sync controller (T9)
 /// runs it; until then, Settings → Sync's debug button does.

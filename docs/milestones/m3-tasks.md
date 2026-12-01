@@ -90,10 +90,11 @@ See m3-design §11: Xcode and an Apple developer team for phase 1; a Google Clou
 
 ### Phase 3 — Google Photos (Mac)
 
-- [ ] **T12 — Google Photos import (macOS)**
+- [x] **T12 — Google Photos import (macOS)**
   - Photos Picker session, browser hand-off, polling sheet with Cancel, full-size downloads, import with `source = googlePhotos`, session cleanup; on the Mac, Add photos and the reference slot gain Google Photos (§9). Android keeps the system picker, which already shows Google Photos.
   - *Done when:* client tests against recorded responses; photos picked in the Mac app land in a project.
   - Depends on: T7
+  - *Result:* `GooglePhotosPicker` (REST client) and `GooglePhotosImport` (the flow, cancellable), the Mac's Choose files / Google Photos sheet and the waiting dialog (m3-design §9). Decided: a flow of its own rather than a `PhotoSource` method; `AuthService` asks for one scope at a time, and the token-adding client moved to `core/auth` as `GoogleAuthClient`; the reference slot limits the picker to one photo; downloads finish before the import starts; `/autoclose` closes the browser tab; hand-written Google-shaped responses, as in T8. The Photos scope is **sensitive** in the console (§6.7). Checked: photos picked in Google Photos landed in a project in the Mac app. 777 tests pass.
 
 ### Wrap-up
 

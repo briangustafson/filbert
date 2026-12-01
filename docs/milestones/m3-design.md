@@ -70,7 +70,7 @@ project backup, export and import (M8, §8) · iOS and web (M9, M10) · macOS di
 - OpenCV: dartcv4's build hooks build OpenCV for macOS; debug builds are for this Mac's chip only (arm64), a universal build is for release. The app bundles it as `dartcv.framework`. The detection eval gives the same score on the Mac as in CI (78.3%, T1).
 - **Keep-list hazard** (seen in T1): a profile or release build writes `.dart_tool/hooks_runner/shared/dartcv4/dartcv_keep.txt`, the OpenCV functions that build used, and later builds of the same target leave out the rest. `flutter test` and macOS debug builds share the host target, so after a profile run (e.g. `tool/render_benchmark.dart`) the Mac build stripped functions the tests need (`cv_imread`). Delete that file after any profile or release build.
 - Files: the same `FileStore` layout under the app container (`~/Library/Containers/com.example.filbert/Data/`); the database is `Documents/filbert.sqlite` there.
-- **No camera** on the Mac: `PhotoSource.canTakePhoto` is false, so the project list's Take photo is hidden and Add photos / Add reference skip the camera-or-device sheet and open the file picker (`image_picker`, which uses `file_selector` on macOS).
+- **No camera** on the Mac: `PhotoSource.canTakePhoto` is false, so the project list's Take photo is hidden and Add photos / Add reference skip the camera-or-device sheet and open the file picker (`image_picker`, which uses `file_selector` on macOS). Since T12 they show a sheet again, with **Choose files** and **Google Photos** (§9).
 - **The user's files are never deleted.** Android's picker hands over temporary copies, which import deletes; the macOS picker returns the user's own files. `PickedPhoto.temporary` says which, and import deletes only temporary copies (found and fixed in T1, before any Mac import ran).
 - **HEIC** decodes through the platform decoder on macOS too: the HEIC metadata, render and import tests run on the Mac host (T1).
 
@@ -307,10 +307,10 @@ appDataFolder/
 
 ### 6.7 Sign-in (`AuthService`)
 
-- `google_sign_in` 7.x: sign in (authentication), then ask for scopes when needed (authorization): `drive.appdata` when turning on sync; `photospicker.mediaitems.readonly` at first Google Photos import (macOS only, so Android only ever asks for Drive). API calls use the access token through `DriveAuthClient` (§6.2) and `googleapis` (Drive v3).
+- `google_sign_in` 7.x: sign in (authentication), then ask for scopes when needed (authorization): `drive.appdata` when turning on sync; `photospicker.mediaitems.readonly` at first Google Photos import (macOS only, so Android only ever asks for Drive). API calls use the access token through `GoogleAuthClient` (one scope per client; `DriveAuthClient` until T12) and `googleapis` (Drive v3).
 - Tokens stay with the platform SDK (Credential Manager on Android, the keychain on macOS); Filbert stores only the account email for display.
 - **`AuthService`** (T7, `lib/core/auth/`): `restore()` without UI, `signIn()` with Google's account picker, `authorizeDrive()` (consent screen only if not granted yet), `driveAccessToken()` without UI for T8/T9, `signOut()`. Drive access is asked for only by Turn on; the launch-time `restore()` is called by the sync controller's launch trigger (T9), only when sync is on. The client ids are committed in `lib/core/auth/google_client_ids.dart` (public identifiers; the Mac's URL scheme is the reversed iOS id in `AppInfo.xcconfig`).
-- **Scopes** (T7): `drive.appdata` is **non-sensitive**, so publishing needs only basic brand verification. `photospicker.mediaitems.readonly`'s classification isn't published; Google requires the OAuth verification review for Photos API apps, and T12 records the console's label. See `docs/google-cloud-setup.md`.
+- **Scopes** (T7): `drive.appdata` is **non-sensitive**, so publishing needs only basic brand verification. `photospicker.mediaitems.readonly` is **sensitive** (the console's label, T12): publishing needs Google's OAuth verification review, not a security assessment. See `docs/google-cloud-setup.md`.
 - **Google Cloud project** (Brian sets up, §11): OAuth clients for Android (package name + SHA-1 of the debug and release keys), macOS, and a web client id that Android needs as `serverClientId`. The consent screen stays in *testing* mode with Brian as a test user during M3; T7 records the scopes' classification (sensitive or not) and what verification public release needs (HLD §6.7).
 - **Sign out** (Settings): stops sync and forgets the account; local data stays. Signing in with a different account later treats it as a new remote (all local records are pushed there): `sync_account` is kept after Turn off and Sign out as the account this device's bookkeeping belongs to, and Turn on with another account first clears `sync_state`, `blob_sync`, `sync_conflicts`, `changes_page_token` and `last_sync_at` (an original no longer on the device is then marked missing on upload, as in §6.5).
 
@@ -370,6 +370,15 @@ Not built in M3. Kept here as the agreed starting point for M8's design; it reus
 - Videos are skipped. Picking for the reference slot takes the first photo.
 - `PhotoSource` gets a `pickFromGooglePhotos()` (fake in tests); the REST calls use `http` and are tested against recorded responses.
 
+As built in T12:
+
+- Not a `PhotoSource` method: the flow needs sign-in, the network and a dialog with Cancel partway through. `GooglePhotosPicker` is the REST client (over `GoogleAuthClient` with the Photos scope); `GooglePhotosImport` runs the flow as a stream of progress (waiting, downloading n of total, done), and cancelling it deletes the session and any downloads. The photos then go through the same import as dropped files (`PhotoImports.addPicked`).
+- `AuthService` works one scope at a time (`signIn(scope:)`, `authorize`, `accessToken`), so Google Photos never asks for Drive and sync never asks for Photos.
+- The picker opens at `pickerUri` + `/autoclose`, so the browser tab closes when the user clicks Done. The dialog says "Choose photos in Google Photos, in your browser, then click Done." with **Open again** and **Cancel**, then "Downloading 2 of 5…".
+- The reference slot creates the session with `maxItemCount` 1, so Google allows only one photo.
+- Downloads go to `<temp>/google-photos/` and are deleted after import. `ImageOrigin.googlePhotos` is new (`source = googlePhotos`; older builds read it as a device photo). Google's `createTime` is the capture time only when the file's EXIF has none, since `=d` keeps EXIF apart from location.
+- Skipped videos get a note; failures say whether Google Photos was offline, not connected, missing from the account, or timed out (Google's session limit, about 30 min).
+
 ---
 
 ## 10. Services and providers (new or changed)
@@ -382,7 +391,7 @@ Not built in M3. Kept here as the agreed starting point for M8's design; it reus
 | `SyncController` | Triggers, one pass at a time, status stream, Sync now (§6.6) |
 | `ConflictRepository` | Watch and resolve pending conflicts |
 | `BlobDownloader` | Download queue with priority for an opened photo (§6.5) |
-| `PhotoSource` | + `pickFromGooglePhotos` |
+| `GooglePhotosPicker`, `GooglePhotosImport` | Google Photos import on the Mac (§9; not on `PhotoSource`, T12) |
 | `ExportDestination` | Gallery on Android, save dialog on macOS (§3.5) |
 
 ---
@@ -422,7 +431,7 @@ Approved by Brian (2026-11-18); versions are checked in the task that adds them.
 | `googleapis` | Drive v3 client (19.0; `extension_google_sign_in_as_googleapis_auth` dropped in T8: `DriveAuthClient` adds the token) | T8 |
 | `http` | The Drive client (1.6), Photos Picker REST | T8, T12 |
 | ~~`workmanager`~~ | Android background sync, dropped in T11 (§6.6) | — |
-| `url_launcher` | Open the Photos picker (Show in Finder is native, §3.5) | T12 |
+| `url_launcher` | Open the Photos picker (6.3.3; Show in Finder is native, §3.5) | T12 |
 | `crypto` | SHA-256 for record hashes (§5), in `sync_engine` | T5 |
 
 ---
@@ -433,6 +442,6 @@ Approved by Brian (2026-11-18); versions are checked in the task that adds them.
 |---|---|
 | ~~Does Drive v3 support a conditional update (If-Match or similar)?~~ No (T8, §6.3) | — |
 | ~~Can `google_sign_in` give an access token in a WorkManager isolate?~~ Not tested: background sync was dropped (T11, §6.6) | — |
-| ~~Classification of `drive.appdata`~~ non-sensitive, basic verification only (T7, §6.7); `photospicker.mediaitems.readonly`'s label from the console | T12 |
+| ~~Classification of the scopes~~ `drive.appdata` non-sensitive (T7), `photospicker.mediaitems.readonly` sensitive (T12), §6.7 | — |
 | ~~Does HEIC import work on macOS through the existing decode path?~~ Yes (T1, §3.1) | — |
 | Later ideas: the Photos Picker API on Android, if the system picker's Google Photos support proves patchy on phones painters use; remember the window size; a cellular-data setting for original downloads; merge projects; periodic background sync on Android (§6.6) | Later milestone |
