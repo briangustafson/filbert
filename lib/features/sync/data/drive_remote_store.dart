@@ -7,7 +7,7 @@ import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 import 'package:sync_engine/sync_engine.dart';
 
-import 'drive_client.dart';
+import '../../../core/auth/google_auth_client.dart';
 
 /// [RemoteStore] on Drive v3 (m3-design §6.2): flat files in the hidden
 /// `appDataFolder`, each tagged with `appProperties` `{kind, id}`.
@@ -241,7 +241,7 @@ class DriveRemoteStore implements RemoteStore {
       throw RemoteUnavailable('Drive ${e.status}: ${e.message}', _reasonOf(e));
     } on drive.ApiRequestError catch (e) {
       throw RemoteUnavailable('Drive: ${e.message}');
-    } on DriveNotAuthorized catch (e) {
+    } on GoogleNotAuthorized catch (e) {
       throw RemoteUnavailable(e, UnavailableReason.notAuthorized);
     } on SocketException catch (e) {
       throw RemoteUnavailable(e, UnavailableReason.offline);

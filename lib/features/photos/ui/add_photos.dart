@@ -8,16 +8,23 @@ import '../../../core/settings/app_settings.dart';
 import '../../autocrop/review_queue.dart';
 import '../../projects/data/project_providers.dart';
 import '../../projects/domain/project.dart';
+import '../../../core/auth/auth_service.dart';
+import '../data/google_photos_import.dart';
+import '../data/google_photos_picker.dart';
 import '../data/photo_imports.dart';
 import '../data/photo_source.dart';
 import '../domain/project_image.dart';
+import 'google_photos_dialog.dart';
 
-enum PhotoSourceChoice { camera, device }
+enum PhotoSourceChoice { camera, device, googlePhotos }
 
-/// Bottom sheet: Take photo / Choose from device. Null if dismissed.
+/// Bottom sheet: Take photo / Choose from device, or on the Mac Choose
+/// files / Google Photos (m3-design §9). Null if dismissed.
 Future<PhotoSourceChoice?> showPhotoSourceSheet(
   BuildContext context, {
   required String title,
+  bool camera = true,
+  bool googlePhotos = false,
 }) => showAdaptiveSheet<PhotoSourceChoice>(
   context,
   builder: (context) => SafeArea(
@@ -29,24 +36,34 @@ Future<PhotoSourceChoice?> showPhotoSourceSheet(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
           child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
+        if (camera)
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Take photo'),
+            onTap: () => Navigator.pop(context, PhotoSourceChoice.camera),
+          ),
         ListTile(
-          leading: const Icon(Icons.photo_camera_outlined),
-          title: const Text('Take photo'),
-          onTap: () => Navigator.pop(context, PhotoSourceChoice.camera),
-        ),
-        ListTile(
-          leading: const Icon(Icons.photo_library_outlined),
-          title: const Text('Choose from device'),
+          leading: Icon(
+            camera ? Icons.photo_library_outlined : Icons.folder_open_outlined,
+          ),
+          // Without a camera, this is the Mac's file picker.
+          title: Text(camera ? 'Choose from device' : 'Choose files'),
           onTap: () => Navigator.pop(context, PhotoSourceChoice.device),
         ),
+        if (googlePhotos)
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Google Photos'),
+            onTap: () => Navigator.pop(context, PhotoSourceChoice.googlePhotos),
+          ),
         const SizedBox(height: 8),
       ],
     ),
   ),
 );
 
-/// Asks where photos come from (straight to the picker without a camera,
-/// as on macOS), then adds them to [projectId]'s grid (several
+/// Asks where photos come from (straight to the picker when it's the only
+/// choice), then adds them to [projectId]'s grid (several
 /// allowed) or as its reference (one), and opens what follows an add
 /// ([afterAddRoute]). Reports failures in a snackbar.
 Future<void> addPhotos(
@@ -55,13 +72,25 @@ Future<void> addPhotos(
   String projectId, {
   bool asReference = false,
 }) async {
-  final choice = ref.read(photoSourceProvider).canTakePhoto
+  final camera = ref.read(photoSourceProvider).canTakePhoto;
+  final googlePhotos = ref.read(googlePhotosAvailableProvider);
+  final choice = camera || googlePhotos
       ? await showPhotoSourceSheet(
           context,
           title: asReference ? 'Add reference' : 'Add photos',
+          camera: camera,
+          googlePhotos: googlePhotos,
         )
       : PhotoSourceChoice.device;
   if (choice == null || !context.mounted) return;
+  if (choice == PhotoSourceChoice.googlePhotos) {
+    return _addFromGooglePhotos(
+      context,
+      ref,
+      projectId,
+      asReference: asReference,
+    );
+  }
   final messenger = ScaffoldMessenger.of(context);
   final imports = ref.read(photoImportsProvider.notifier);
   try {
@@ -70,10 +99,8 @@ Future<void> addPhotos(
         projectId,
         asReference: asReference,
       ),
-      PhotoSourceChoice.device => imports.pickFromDevice(
-        projectId,
-        asReference: asReference,
-      ),
+      PhotoSourceChoice.device || PhotoSourceChoice.googlePhotos =>
+        imports.pickFromDevice(projectId, asReference: asReference),
     };
     if (result.failed > 0) {
       messenger.showSnackBar(
@@ -101,8 +128,66 @@ Future<void> addPhotos(
   }
 }
 
-/// Adds photos dropped on the project screen (m3-design §3.4) to the grid,
-/// or the first as the reference, then as [addPhotos].
+/// Picks in Google Photos (m3-design §9), signing in first if needed,
+/// then adds the photos as [addPhotos] does.
+Future<void> _addFromGooglePhotos(
+  BuildContext context,
+  WidgetRef ref,
+  String projectId, {
+  required bool asReference,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String message) =>
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+  try {
+    if (!await ref.read(googlePhotosImportProvider).connect()) return;
+  } on AuthFailed catch (e) {
+    debugPrint('Google Photos sign-in failed: $e');
+    say("Couldn't sign in to Google.");
+    return;
+  }
+  if (!context.mounted) return;
+  final outcome = await showGooglePhotosDialog(context, single: asReference);
+  if (!context.mounted) return;
+  switch (outcome) {
+    case null:
+      return;
+    case GooglePhotosFailed(:final failure):
+      say(googlePhotosMessage(failure));
+    case GooglePhotosPicked(:final done):
+      if (done.skipped > 0) {
+        say(
+          done.skipped == 1
+              ? 'A video was skipped: Filbert adds photos only.'
+              : '${done.skipped} videos were skipped: Filbert adds photos '
+                    'only.',
+        );
+      }
+      if (done.photos.isEmpty) return;
+      await addDroppedPhotos(
+        context,
+        ref,
+        projectId,
+        done.photos,
+        asReference: asReference,
+      );
+  }
+}
+
+/// What to tell the user when Google Photos fails.
+String googlePhotosMessage(GooglePhotosFailure failure) => switch (failure) {
+  GooglePhotosFailure.offline => "Couldn't reach Google Photos.",
+  GooglePhotosFailure.notAuthorized => "Google Photos wasn't connected.",
+  GooglePhotosFailure.noPhotosAccount =>
+    'This Google account has no Google Photos.',
+  GooglePhotosFailure.timedOut =>
+    'Choosing in Google Photos took too long. Try again.',
+  GooglePhotosFailure.other => "Couldn't get your photos from Google Photos.",
+};
+
+/// Adds photos dropped on the project screen (m3-design §3.4), or
+/// downloaded from Google Photos (§9), to the grid, or the first as the
+/// reference, then as [addPhotos].
 Future<void> addDroppedPhotos(
   BuildContext context,
   WidgetRef ref,
@@ -113,7 +198,7 @@ Future<void> addDroppedPhotos(
   final messenger = ScaffoldMessenger.of(context);
   final result = await ref
       .read(photoImportsProvider.notifier)
-      .addDropped(projectId, photos, asReference: asReference);
+      .addPicked(projectId, photos, asReference: asReference);
   if (result.failed > 0) {
     messenger.showSnackBar(
       SnackBar(content: Text(failedMessage(result.failed))),

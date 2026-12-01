@@ -13,7 +13,7 @@ import '../../photos/domain/project_image.dart';
 import '../../settings/settings_screen.dart' show appVersionProvider;
 import 'blob_downloader.dart';
 import 'drift_local_store.dart';
-import 'drive_client.dart';
+import '../../../core/auth/google_auth_client.dart';
 import 'drive_purge.dart';
 import 'drive_remote_store.dart';
 import 'sync_settings.dart';
@@ -47,7 +47,10 @@ LocalStore localStore(Ref ref) {
 /// Drive (m3-design §6.2), with the signed-in user's token.
 @Riverpod(keepAlive: true)
 RemoteStore remoteStore(Ref ref) {
-  final client = DriveAuthClient(ref.watch(authServiceProvider));
+  final client = GoogleAuthClient(
+    ref.watch(authServiceProvider),
+    scope: driveAppDataScope,
+  );
   ref.onDispose(client.close);
   return DriveRemoteStore(
     client,

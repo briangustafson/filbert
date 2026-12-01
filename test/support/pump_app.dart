@@ -27,6 +27,7 @@ import 'package:filbert/core/platform/system_settings.dart';
 import 'package:filbert/features/export/data/export_destination.dart';
 import 'package:filbert/features/export/data/gallery_saver.dart';
 import 'package:filbert/features/export/data/render_service.dart';
+import 'package:filbert/features/photos/data/google_photos_import.dart';
 
 import 'fake_export.dart';
 import 'fake_photos.dart';
@@ -42,6 +43,7 @@ Future<ProviderContainer> pumpFilbertApp(
   FakeImageRepository? images,
   FakeImageRenderer? renderer,
   FakePhotoSource? photoSource,
+  FakeGooglePhotosImport? googlePhotos,
   FakePendingCaptureStore? pendingCapture,
   FakeCanvasDetection? detection,
   LengthUnit preferredUnit = LengthUnit.inches,
@@ -73,6 +75,10 @@ Future<ProviderContainer> pumpFilbertApp(
       ),
       imageRendererProvider.overrideWithValue(renderer ?? FakeImageRenderer()),
       photoSourceProvider.overrideWithValue(photoSource ?? FakePhotoSource()),
+      // Offered (as on the Mac) only when a test gives one.
+      googlePhotosAvailableProvider.overrideWithValue(googlePhotos != null),
+      if (googlePhotos != null)
+        googlePhotosImportProvider.overrideWithValue(googlePhotos),
       pendingCaptureStoreProvider.overrideWithValue(
         pendingCapture ?? FakePendingCaptureStore(),
       ),

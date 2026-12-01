@@ -9,6 +9,10 @@ part 'auth_service.g.dart';
 /// Filbert's own folder on the user's Drive (m3-design §6.2).
 const driveAppDataScope = 'https://www.googleapis.com/auth/drive.appdata';
 
+/// Photos the user picks in the Google Photos picker (m3-design §9).
+const photosPickerScope =
+    'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+
 /// A signed-in Google account.
 @immutable
 class AuthAccount {
@@ -42,29 +46,31 @@ class AuthFailed implements Exception {
   String toString() => 'AuthFailed: $message';
 }
 
-/// Google sign-in and Drive authorization (m3-design §6.7). Tokens stay with
+/// Google sign-in and authorization for Drive and Google Photos (m3-design
+/// §6.7), one scope at a time. Tokens stay with
 /// the platform's sign-in SDK; Filbert stores only the email for display.
 abstract interface class AuthService {
   /// The account signed in before, restored without any UI; null if there's
   /// none or it needs the user.
   Future<AuthAccount?> restore();
 
-  /// Signs in, showing Google's account picker. Throws [AuthCancelled] or
+  /// Signs in, showing Google's account picker, for the feature that
+  /// needs [scope] (a hint; [authorize] still asks for it). Throws
+  /// [AuthCancelled] or [AuthFailed].
+  Future<AuthAccount> signIn({required String scope});
+
+  /// Asks the signed-in user for [scope], showing Google's consent screen
+  /// if it isn't granted yet. False if the user declines. Throws
   /// [AuthFailed].
-  Future<AuthAccount> signIn();
+  Future<bool> authorize(String scope);
 
-  /// Asks the signed-in user for [driveAppDataScope], showing Google's
-  /// consent screen if it isn't granted yet. False if the user declines.
-  /// Throws [AuthFailed].
-  Future<bool> authorizeDrive();
+  /// An access token for [scope] without any UI; null if the user has to
+  /// sign in or grant access again (T8, T9).
+  Future<String?> accessToken(String scope);
 
-  /// An access token for [driveAppDataScope] without any UI; null if the
-  /// user has to sign in or grant access again (T8, T9).
-  Future<String?> driveAccessToken();
-
-  /// Drops [accessToken] from the sign-in SDK's cache after Drive refused
-  /// it, so the next [driveAccessToken] gets a fresh one.
-  Future<void> clearDriveToken(String accessToken);
+  /// Drops [accessToken] from the sign-in SDK's cache after Google refused
+  /// it, so the next [accessToken] gets a fresh one.
+  Future<void> clearToken(String accessToken);
 
   /// Forgets the account on this device. Local data stays.
   Future<void> signOut();
@@ -79,8 +85,6 @@ class GoogleAuthService implements AuthService {
   final GoogleSignIn _signIn;
   Future<void>? _initialized;
   GoogleSignInAccount? _account;
-
-  static const _scopes = [driveAppDataScope];
 
   /// `initialize` must run exactly once, before anything else.
   Future<void> _ready() => _initialized ??= _signIn.initialize(
@@ -107,22 +111,22 @@ class GoogleAuthService implements AuthService {
   }
 
   @override
-  Future<AuthAccount> signIn() async {
+  Future<AuthAccount> signIn({required String scope}) async {
     await _guard(() async {
       await _ready();
-      _account = await _signIn.authenticate(scopeHint: _scopes);
+      _account = await _signIn.authenticate(scopeHint: [scope]);
     });
     return _toAccount(_account)!;
   }
 
   @override
-  Future<bool> authorizeDrive() async {
+  Future<bool> authorize(String scope) async {
     final account = _account;
     if (account == null) throw const AuthFailed('Not signed in');
     final client = account.authorizationClient;
-    if (await client.authorizationForScopes(_scopes) != null) return true;
+    if (await client.authorizationForScopes([scope]) != null) return true;
     try {
-      await _guard(() => client.authorizeScopes(_scopes));
+      await _guard(() => client.authorizeScopes([scope]));
       return true;
     } on AuthCancelled {
       return false;
@@ -130,15 +134,15 @@ class GoogleAuthService implements AuthService {
   }
 
   @override
-  Future<String?> driveAccessToken() async {
+  Future<String?> accessToken(String scope) async {
     // After a launch, the account comes back without UI first.
     if (_account == null) await restore();
-    return (await _account?.authorizationClient.authorizationForScopes(_scopes))
+    return (await _account?.authorizationClient.authorizationForScopes([scope]))
         ?.accessToken;
   }
 
   @override
-  Future<void> clearDriveToken(String accessToken) async => _account
+  Future<void> clearToken(String accessToken) async => _account
       ?.authorizationClient
       .clearAuthorizationToken(accessToken: accessToken);
 

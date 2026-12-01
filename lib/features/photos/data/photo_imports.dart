@@ -86,9 +86,10 @@ class PhotoImports extends _$PhotoImports {
     return _import(projectId, photos, asReference: asReference);
   }
 
-  /// Adds dropped files (m3-design §3.4) to the project's grid, or the
-  /// first as its reference.
-  Future<AddPhotosResult> addDropped(
+  /// Adds photos already at hand (dropped files, m3-design §3.4, or
+  /// downloads from Google Photos, §9) to the project's grid, or the first
+  /// as its reference.
+  Future<AddPhotosResult> addPicked(
     String projectId,
     List<PickedPhoto> photos, {
     bool asReference = false,

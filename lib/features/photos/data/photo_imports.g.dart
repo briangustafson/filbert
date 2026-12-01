@@ -56,7 +56,7 @@ final class PhotoImportsProvider
   }
 }
 
-String _$photoImportsHash() => r'bd78425809aae19628e6e6311467465d0a62a60d';
+String _$photoImportsHash() => r'ea64b091d8e09111798a1c24dea6cbf85395699a';
 
 /// Adding photos to projects (m1-design §3.2, §3.3, §3.6): camera and picker,
 /// import with progress, and rendering each new photo's thumbnail and preview

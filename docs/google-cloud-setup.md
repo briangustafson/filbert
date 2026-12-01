@@ -9,7 +9,7 @@ What Filbert's sign-in and sync need outside the code (m3-design §6.7, §11). D
 3. **Google Auth Platform**:
    - **Branding**: app name Filbert, a support email.
    - **Audience**: External, status **Testing**, with each tester's Google account as a **test user**.
-   - **Data access**: add `https://www.googleapis.com/auth/drive.appdata`. T12 adds `photospicker.mediaitems.readonly`.
+   - **Data access**: add `https://www.googleapis.com/auth/drive.appdata` and `https://www.googleapis.com/auth/photospicker.mediaitems.readonly` (the console lists them as non-sensitive and sensitive).
 4. **Google Auth Platform → Clients**, three clients:
    - **Web application**: its id is Android's `serverClientId`.
    - **Android**: package `com.example.filbert` and the SHA-1 of each signing key that runs the app. The debug key's: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android` (on this Mac: `A1:AC:3D:CB:E8:ED:A5:24:1E:D7:6C:ED:14:5F:36:A9:31:19:46:7C`). A release key needs its own entry.
@@ -30,5 +30,5 @@ Google Sign-In on the Mac keeps its tokens in the keychain, which needs keychain
 ## Scopes and publishing
 
 - `drive.appdata` is **non-sensitive** (Google lists it as recommended): publishing needs only basic brand verification, no security review ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)).
-- `photospicker.mediaitems.readonly` (T12): Google requires the OAuth verification review for apps using the Photos APIs ([Photos scopes](https://developers.google.com/photos/overview/authorization)); T12 records its classification from the console.
+- `photospicker.mediaitems.readonly` is **sensitive** (the console's label, T12): publishing needs Google's OAuth verification review (a privacy policy, a demo video of the scope in use), but not the security assessment that restricted scopes need ([Photos scopes](https://developers.google.com/photos/overview/authorization)). In testing mode it works for test users, after Google's "unverified app" warning.
 - At the first public release: choose the real app id, create new Android and iOS clients for it (plus the release key's SHA-1), and move the consent screen to **In production**.

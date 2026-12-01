@@ -268,7 +268,10 @@ class DriftImageRepository implements ImageRepository {
                 height: meta.height,
                 source: photo.origin,
                 capturedAt: Value(
-                  derived ? null : meta.capturedAt?.millisecondsSinceEpoch,
+                  derived
+                      ? null
+                      : (meta.capturedAt ?? photo.capturedAt)
+                            ?.millisecondsSinceEpoch,
                 ),
                 editsJson: _noEdits,
                 derivedFromJson: Value(derivedFromJson),

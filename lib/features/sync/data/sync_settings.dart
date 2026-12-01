@@ -165,11 +165,14 @@ class SyncSetup {
   Future<TurnOnResult> turnOn() async {
     final AuthAccount account;
     try {
-      account = await _auth.restore() ?? await _auth.signIn();
+      account =
+          await _auth.restore() ?? await _auth.signIn(scope: driveAppDataScope);
     } on AuthCancelled {
       return TurnOnResult.cancelled;
     }
-    if (!await _auth.authorizeDrive()) return TurnOnResult.driveDeclined;
+    if (!await _auth.authorize(driveAppDataScope)) {
+      return TurnOnResult.driveDeclined;
+    }
     await _store.turnOn(account.email);
     return TurnOnResult.on;
   }
