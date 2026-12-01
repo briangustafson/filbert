@@ -39,9 +39,9 @@ class SyncStatus {
 }
 
 /// Runs sync passes (m3-design §6.6): at launch and when sync is turned on,
-/// when the app comes back to the front, 5 s after the last local change,
-/// every 15 minutes, and on Sync now. One pass at a time; a trigger during
-/// a pass queues one more. After a failure, the automatic triggers back off
+/// when the app comes back to the front or goes to the background, 5 s
+/// after the last local change, every 15 minutes, and on Sync now. One pass
+/// at a time; a trigger during a pass queues one more. After a failure, the automatic triggers back off
 /// from 30 s up to 15 minutes; Sync now and coming back always try at once.
 /// A finished pass starts the downloads and, daily, the Drive purge.
 @Riverpod(keepAlive: true)
@@ -82,6 +82,15 @@ class SyncController extends _$SyncController {
 
   /// The app came back to the front.
   void onResume() => unawaited(_trigger(force: true));
+
+  /// The app went to the background: push what's waiting now, rather than
+  /// after the debounce, which Android may not let finish (T11). Respects
+  /// the backoff.
+  Future<void> onLeave() {
+    _debounce?.cancel();
+    _debounce = null;
+    return _trigger();
+  }
 
   void _setEnabled(bool enabled) {
     if (enabled == _enabled) return;

@@ -82,10 +82,11 @@ See m3-design §11: Xcode and an Apple developer team for phase 1; a Google Clou
   - Depends on: T9
   - *Result:* `ConflictRepository`, the project-list badge and the Conflicts screen (m3-design §7.2); Keep selected resolves and syncs at once. Decided: pushed records carry `updatedByDeviceName` for the cards, display only (§5); look-alike conflicts settle themselves after each pass, keeping the newer (§6.4); no bulk choice. Checked: an offline edit on your phone and the Mac showed as a conflict and resolved through the screen. 743 app tests and 52 engine tests pass.
 
-- [ ] **T11 — Android background sync**
+- [x] **T11 — Android background sync**
   - First, find out whether `google_sign_in` gives an access token in a WorkManager isolate (§14). If yes: a periodic task (6 h, any network) running one pass with its own Drift connection. If no: record it in m3-design §6.6 and move it to the notes.
   - *Done when:* a change made on the Mac reaches the emulator with Filbert in the background (forcing the job with `adb`), or the decision is recorded.
   - Depends on: T9
+  - *Result:* Decided (Brian): no periodic background sync in M3; Filbert syncs while it's in use (m3-design §6.6, deviation 5, HLD updated). Added instead: going to the background flushes view prefs and syncs at once, so a phone edit doesn't wait on the 5 s debounce. `workmanager` isn't added. 3 new tests.
 
 ### Phase 3 — Google Photos (Mac)
 
@@ -127,4 +128,4 @@ Done between T9 and T10, in one PR:
 
 - Carried over from M2: clamp panning to the photo's edges when zoomed; pinch/pan under the manual crop; frame pacing and the render benchmark on a mid-range phone; centered grid origin; tap a swatch to highlight its areas; wipe or side-by-side compare; aids on thumbnails; a faster Gray export; compare overlay at preview resolution when zoomed; gallery saving on Android 7–10 untested on a device (m2-tasks notes).
 - Project backup (export and import) moved to the new M8 (2026-11-18); its agreed design is m3-design §8, with `archive` and `share_plus` (approved for it).
-- From the M3 design: remember the window size; a cellular-data setting for original downloads; merge projects (m3-design §14).
+- From the M3 design: remember the window size; a cellular-data setting for original downloads; merge projects; periodic background sync on Android, dropped in T11 (m3-design §6.6, §14).

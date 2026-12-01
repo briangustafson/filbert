@@ -33,7 +33,13 @@ class _FilbertAppState extends ConsumerState<FilbertApp> {
     // Android may kill the app once it's in the background; write debounced
     // changes before that (m2-design §4.2).
     _lifecycle = AppLifecycleListener(
-      onHide: () => ref.read(viewPrefsRepositoryProvider).flush(),
+      // Then push them, with any other waiting change (m3-design §6.6).
+      onHide: () async {
+        await ref.read(viewPrefsRepositoryProvider).flush();
+        if (mounted) {
+          await ref.read(syncControllerProvider.notifier).onLeave();
+        }
+      },
       // Back in front: pick up what other devices did (m3-design §6.6).
       onResume: () => ref.read(syncControllerProvider.notifier).onResume(),
     );

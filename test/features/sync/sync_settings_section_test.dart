@@ -180,6 +180,24 @@ void main() {
     expect(engine.passes, 1);
   });
 
+  testWidgets('going to the background syncs', (tester) async {
+    store = FakeSyncSettingsStore(
+      const SyncSettings(enabled: true, account: 'painter@example.com'),
+    );
+    final engine = _CountingEngine();
+    await pumpFilbertApp(tester, syncSettings: store, syncEngine: engine);
+    await tester.pump(const Duration(seconds: 2));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pumpAndSettle();
+    expect(engine.passes, 2);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('on: the last sync and Sync now', (tester) async {
     store = FakeSyncSettingsStore(
       const SyncSettings(enabled: true, account: 'painter@example.com'),

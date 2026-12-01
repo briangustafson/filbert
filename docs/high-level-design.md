@@ -222,7 +222,7 @@ Records are converted by the sync engine's own codec (stable camelCase JSON, not
 
 ### 6.4 Sync algorithm (outline)
 
-1. **Trigger**: app open, app resume, after local changes (debounced), periodic background (Android `WorkManager`; best-effort on iOS), and a manual **Sync now**.
+1. **Trigger**: app open, app resume, after local changes (debounced), app going to the background, and a manual **Sync now**. Periodic background sync (Android `WorkManager`; best-effort on iOS) was dropped from M3 (m3-design §6.6) and may come later.
 2. **Push**: for each locally changed record — upload any new blobs **first**, then the record JSON (so a record never references a missing blob). Use the remote revision we last saw as a precondition; if the remote changed since, treat as a potential conflict instead of overwriting.
 3. **Pull**: fetch remote changes since the stored page token using the **Drive Changes API** (`spaces=appDataFolder`). Apply each changed record to the DB in a transaction. Blobs download lazily (thumbnail first; originals on open or eagerly on Wi-Fi, per a setting).
 4. **Reconcile**:
@@ -266,7 +266,7 @@ A **Merge projects** action (move images from one project into another) is a pos
 | Local DB | Drift (native SQLite) | Drift (native) | Drift (native) | Drift (SQLite WASM + OPFS) |
 | Image files | App documents dir | App container | App documents dir | OPFS |
 | Auto-crop | OpenCV FFI | OpenCV FFI | OpenCV FFI | OpenCV.js |
-| Background sync | WorkManager | While running | BGTaskScheduler (best-effort) | While open |
+| Background sync | While running (WorkManager later, m3-design §6.6) | While running | BGTaskScheduler (best-effort) | While open |
 | Share | Android intents | NSSharingServicePicker | UIActivityViewController | Web Share API (where supported) + download fallback |
 | Print | Android print framework | macOS print dialog | AirPrint | Browser print |
 | Distribution | Google Play | Mac App Store or notarized DMG (TBD) | App Store | Static hosting (TBD) |
@@ -369,7 +369,7 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 
 - macOS app: desktop layout, file picker and drag-and-drop import, keyboard shortcuts.
 - Google Sign-In (incremental scopes); settings to enable/disable sync.
-- Sync engine over Drive `appDataFolder`: push/pull, Changes API, lazy blob download, background sync on Android.
+- Sync engine over Drive `appDataFolder`: push/pull, Changes API, lazy blob download (background sync on Android dropped, m3-design §6.6).
 - Conflict UI; duplicate-name handling.
 - Google Photos import via the Photos Picker API on macOS (Android's system picker already includes Google Photos).
 
