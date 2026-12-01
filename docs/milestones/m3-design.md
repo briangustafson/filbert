@@ -206,6 +206,8 @@ As built in T5 (`packages/sync_engine`, `RecordCodec`):
 - Image fields: `projectId`, `blobId`, `mimeType`, `width`, `height`, `source`, `capturedAt`, `edits`, `derivedFrom`. View prefs: `projectId`, `prefs`.
 - The JSON `kind` is `project`, `image` or `viewPrefs`; file names use `project-`, `image-`, `viewprefs-` (§6.2).
 
+Added in T10: a pushed record also carries `updatedByDeviceName`, the pushing device's name (§2 proposal 5), for the conflict cards (§7.2). It is display only: not part of `SyncRecord`, not stored locally, and left out of both hashes, so it never makes a change. Records pushed before T10 have none and show as "another device" until they are pushed again.
+
 ---
 
 ## 6. Sync
@@ -269,6 +271,7 @@ appDataFolder/
 ### 6.4 Conflicts
 
 - **Projects and images**: both versions are kept (§4.3) and the user chooses (§7). Applies also to deleted-on-one-edited-on-the-other.
+- **Look-alike versions** (decided in T10): when the two versions differ only in fields the conflict card doesn't show (such as `nameIsDefault`), the conflict isn't shown; after each sync pass it settles itself, keeping the newer version (ties keep this device's).
 - **View prefs**: newer `updatedAt` wins, no prompt (proposal 4); ties broken by id.
 - **Two view prefs records for one project** (each device made one before syncing; m2-design §4.1 left this to M3): the newer is kept and the other tombstoned, and the tombstone syncs. Every device picks the same one (ties broken by id), and the schema's one-live-row-per-project rule always holds.
 - **New images on both devices**: separate records, no conflict (HLD §4.2).
@@ -327,6 +330,12 @@ appDataFolder/
   - project: the fields that differ (name, size, notes, reference photo);
   - image: the two crops rendered as previews from the same original (or "Deleted on Pixel 11, 3 h ago").
 - The newer one is preselected; **Keep selected** resolves it. Keeping the local version pushes it over the remote; keeping the remote applies it (and records the local edits in undo history first, as m1-design §4.2 does for any outside change, so the other crop can still be undone back to).
+
+As built in T10:
+
+- `ConflictRepository` (`DriftConflictRepository`) reads `sync_conflicts` with both versions of each record and works out the card's detail; `resolve` calls the engine's `resolveConflict`, then the screen starts a sync pass so the choice reaches the other device at once. `resolveInvisible` settles look-alike conflicts (§6.4) after each successful pass.
+- The badge (`Icons.sync_problem` with a count) is the first project-list action and is hidden when there are none. Each card is headed by the project's name ("A photo in Harbour at dusk" for a photo) and "Changed here and on Pixel 11"; the two versions are "This device (Studio Mac)" and "Pixel 11", each with "Changed / Deleted 3 hours ago".
+- Choices are one card at a time; there is no "keep all mine" (decided in T10: conflicts are rare and each is worth a look).
 
 ---
 

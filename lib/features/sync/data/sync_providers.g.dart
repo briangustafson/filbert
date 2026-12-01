@@ -150,7 +150,7 @@ final class SyncEngineProvider
   }
 }
 
-String _$syncEngineHash() => r'92ecfee782b868aa0fba029ad38ee792f262406b';
+String _$syncEngineHash() => r'e9e2868a57ed4321bfcc2ba15faec02414c77c20';
 
 /// Downloads other devices' originals (m3-design §6.5).
 

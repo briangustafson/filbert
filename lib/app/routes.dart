@@ -5,6 +5,7 @@ import '../features/autocrop/review_queue.dart';
 abstract final class Routes {
   static const projectList = '/';
   static const settings = '/settings';
+  static const conflicts = '/conflicts';
 
   static String project(String projectId) => '/projects/$projectId';
 

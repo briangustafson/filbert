@@ -76,10 +76,11 @@ See m3-design §11: Xcode and an Apple developer team for phase 1; a Google Clou
   - Depends on: T8
   - *Result:* `SyncController` (launch, resume, 5 s after a change, every 15 min, Sync now; one pass at a time; backoff from 30 s to 15 min), `BlobDownloader`, `BlobAvailabilityService` and `DrivePurge` (m3-design §6.5–6.6); Settings → Sync shows the status, Sync now and Sign in when Google wants a new sign-in; the debug button is gone. Decided: Drive thumbnails in `blob-thumbs/`, deleted when the original arrives; photos render from them, cropped, until then; Crop and Export wait for the original; local changes are noticed from Drift's table updates; `RemoteUnavailable` carries a reason. Found in the manual check: Riverpod 3 paused the unlistened controller, so the app didn't sync at launch; the app now listens to it, with a test. Checked: photos from the Mac downloaded on your phone, and edits reached the other device, without tapping Sync now. 727 tests pass.
 
-- [ ] **T10 — Conflicts UI**
+- [x] **T10 — Conflicts UI**
   - Badge on the project list, Conflicts screen with side-by-side cards (project fields; image crops rendered from the original; deletions), newest preselected, Keep selected (§7.2).
   - *Done when:* widget tests for the badge, cards and both choices; a conflict made by editing offline on the emulator and the Mac resolves through the prompt.
   - Depends on: T9
+  - *Result:* `ConflictRepository`, the project-list badge and the Conflicts screen (m3-design §7.2); Keep selected resolves and syncs at once. Decided: pushed records carry `updatedByDeviceName` for the cards, display only (§5); look-alike conflicts settle themselves after each pass, keeping the newer (§6.4); no bulk choice. Checked: an offline edit on your phone and the Mac showed as a conflict and resolved through the screen. 743 app tests and 52 engine tests pass.
 
 - [ ] **T11 — Android background sync**
   - First, find out whether `google_sign_in` gives an access token in a WorkManager isolate (§14). If yes: a periodic task (6 h, any network) running one pass with its own Drift connection. If no: record it in m3-design §6.6 and move it to the notes.

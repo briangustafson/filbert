@@ -7,6 +7,7 @@ import '../features/photo_viewer/photo_screen.dart';
 import '../features/projects/ui/project_list_screen.dart';
 import '../features/projects/ui/project_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/sync/ui/conflicts_screen.dart';
 import 'routes.dart';
 
 part 'router.g.dart';
@@ -23,6 +24,10 @@ GoRouter router(Ref ref) {
           GoRoute(
             path: 'settings',
             builder: (context, state) => const SettingsScreen(),
+          ),
+          GoRoute(
+            path: 'conflicts',
+            builder: (context, state) => const ConflictsScreen(),
           ),
           GoRoute(
             path: 'projects/:projectId',

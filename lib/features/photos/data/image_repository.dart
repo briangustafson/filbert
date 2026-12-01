@@ -183,8 +183,7 @@ class DriftImageRepository implements ImageRepository {
             .add(toProjectImage(row.readTable(_db.images)));
       }
       return {
-        for (final MapEntry(key: projectId, value: images)
-            in byProject.entries)
+        for (final MapEntry(key: projectId, value: images) in byProject.entries)
           projectId: coverOf(images, references[projectId]),
       };
     });

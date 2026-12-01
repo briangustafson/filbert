@@ -101,6 +101,31 @@ class RecordCodec {
   /// The record's canonical JSON: keys sorted at every level, no spaces.
   String encode(SyncRecord record) => canonicalJson(toJson(record));
 
+  /// The JSON pushed to Drive: [encode] plus, if given, the pushing
+  /// device's name as `updatedByDeviceName` (m3-design §5), for the
+  /// conflict cards on other devices. Display only: [decode] ignores it,
+  /// and it isn't part of any hash.
+  String encodeForPush(SyncRecord record, {String? deviceName}) =>
+      canonicalJson({
+        ...toJson(record),
+        if (deviceName != null && deviceName.isNotEmpty)
+          deviceNameField: deviceName,
+      });
+
+  static const deviceNameField = 'updatedByDeviceName';
+
+  /// The `updatedByDeviceName` of a pushed record's JSON; null if it has
+  /// none (pushed before T10) or isn't readable.
+  static String? deviceNameOf(String json) {
+    try {
+      final map = jsonDecode(json);
+      final name = map is Map<String, Object?> ? map[deviceNameField] : null;
+      return name is String && name.isNotEmpty ? name : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   DecodeResult decode(String json) {
     final Object? parsed;
     try {

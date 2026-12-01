@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:sync_engine/sync_engine.dart';
 
 import '../../../core/clock/clock.dart';
+import 'conflicts.dart';
 import 'sync_providers.dart';
 import 'sync_settings.dart';
 
@@ -156,6 +157,7 @@ class SyncController extends _$SyncController {
       state = SyncStatus.idle;
       unawaited(ref.read(blobDownloaderProvider).run());
       unawaited(_purge());
+      unawaited(_resolveInvisible());
     } on RemoteUnavailable catch (e) {
       debugPrint('Sync failed: $e');
       if (ref.mounted) _failed(e.reason);
@@ -177,6 +179,15 @@ class SyncController extends _$SyncController {
     _retry?.cancel();
     _retry = Timer(delay, () => unawaited(_trigger()));
     state = SyncStatus(failure: reason);
+  }
+
+  /// Conflicts whose versions look the same settle themselves (T10).
+  Future<void> _resolveInvisible() async {
+    try {
+      await ref.read(conflictRepositoryProvider).resolveInvisible();
+    } on Exception catch (e) {
+      debugPrint('Settling conflicts failed: $e');
+    }
   }
 
   Future<void> _purge() async {
