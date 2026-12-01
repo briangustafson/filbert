@@ -33,6 +33,7 @@ class SyncEngine {
     required this.remote,
     required this.deviceId,
     required this.now,
+    this.deviceName,
     this.codec = const RecordCodec(),
   });
 
@@ -45,6 +46,10 @@ class SyncEngine {
 
   /// UTC epoch milliseconds.
   final int Function() now;
+
+  /// This device's current name, written into pushed records for other
+  /// devices' conflict cards.
+  final String? Function()? deviceName;
   final RecordCodec codec;
 
   Future<SyncReport> syncOnce() async {
@@ -461,7 +466,10 @@ class SyncEngine {
       if (record == null || !_needsPush(record, ctx)) return;
       final state = ctx.states[key];
       final name = recordFileName(key);
-      final content = codec.encode(record);
+      final content = codec.encodeForPush(
+        record,
+        deviceName: deviceName?.call(),
+      );
 
       RemoteFile? found;
       if (state != null) {

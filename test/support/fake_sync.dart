@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:filbert/core/auth/auth_service.dart';
 import 'package:filbert/features/sync/data/blob_availability.dart';
 import 'package:filbert/features/sync/data/blob_downloader.dart';
+import 'package:filbert/features/sync/data/conflicts.dart';
 import 'package:filbert/features/sync/data/drive_purge.dart';
 import 'package:filbert/features/sync/data/sync_settings.dart';
+import 'package:sync_engine/sync_engine.dart' show RecordKey;
 
 /// An [AuthService] whose answers each test sets.
 class FakeAuthService implements AuthService {
@@ -189,4 +191,44 @@ class FakeDrivePurge implements DrivePurge {
 
   @override
   Future<int> run() => runIfDue();
+}
+
+/// Conflicts a test sets; records what the user kept.
+class FakeConflictRepository implements ConflictRepository {
+  FakeConflictRepository([List<SyncConflictView> conflicts = const []])
+    : _conflicts = [...conflicts];
+
+  final List<SyncConflictView> _conflicts;
+  final _changes = StreamController<List<SyncConflictView>>.broadcast();
+
+  /// `key.id keepHere|keepThere`, in order.
+  final resolved = <String>[];
+  var invisibleRuns = 0;
+
+  @override
+  Stream<List<SyncConflictView>> watch() {
+    StreamSubscription<List<SyncConflictView>>? changes;
+    late final StreamController<List<SyncConflictView>> out;
+    out = StreamController(
+      onListen: () {
+        changes = _changes.stream.listen(out.add);
+        out.add([..._conflicts]);
+      },
+      onCancel: () => changes?.cancel(),
+    );
+    return out.stream;
+  }
+
+  @override
+  Future<void> resolve(RecordKey key, {required bool keepHere}) async {
+    resolved.add('${key.id} ${keepHere ? 'keepHere' : 'keepThere'}');
+    _conflicts.removeWhere((c) => c.key == key);
+    _changes.add([..._conflicts]);
+  }
+
+  @override
+  Future<int> resolveInvisible() async {
+    invisibleRuns++;
+    return 0;
+  }
 }

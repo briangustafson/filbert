@@ -13,6 +13,7 @@ import '../../photos/ui/add_photos.dart';
 import '../../photos/ui/photo_drop.dart';
 import '../../photos/ui/image_thumbnail.dart';
 import '../../sync/data/sync_providers.dart';
+import '../../sync/ui/conflicts_screen.dart';
 import '../data/project_providers.dart';
 import '../data/project_repository.dart';
 import '../domain/project.dart';
@@ -42,6 +43,8 @@ class ProjectListScreen extends ConsumerWidget {
           appBar: AppBar(
             title: const Text('Projects'),
             actions: [
+              // Changed here and on another device (m3-design §7.2).
+              const ConflictsBadge(),
               if (ref.watch(photoSourceProvider).canTakePhoto)
                 IconButton(
                   tooltip: 'Take photo',

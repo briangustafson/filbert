@@ -233,14 +233,17 @@ String syncStatusText(SyncStatus status, int? lastSyncAt, DateTime now) {
       break;
   }
   if (lastSyncAt == null) return 'Not synced yet';
-  final ago = now.difference(
-    DateTime.fromMillisecondsSinceEpoch(lastSyncAt, isUtc: true),
-  );
+  return 'Synced ${timeAgo(DateTime.fromMillisecondsSinceEpoch(lastSyncAt, isUtc: true), now)}';
+}
+
+/// "just now", "1 minute ago", "3 hours ago", "2 days ago".
+String timeAgo(DateTime then, DateTime now) {
+  final ago = now.difference(then);
   String plural(int n, String unit) => '$n $unit${n == 1 ? '' : 's'} ago';
-  return 'Synced ${switch (ago) {
+  return switch (ago) {
     _ when ago.inMinutes < 1 => 'just now',
     _ when ago.inHours < 1 => plural(ago.inMinutes, 'minute'),
     _ when ago.inDays < 1 => plural(ago.inHours, 'hour'),
     _ => plural(ago.inDays, 'day'),
-  }}';
+  };
 }

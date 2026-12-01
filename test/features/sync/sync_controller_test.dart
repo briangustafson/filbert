@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:filbert/core/clock/clock.dart';
+import 'package:filbert/features/sync/data/conflicts.dart';
 import 'package:filbert/features/sync/data/sync_controller.dart';
 import 'package:filbert/features/sync/data/sync_providers.dart';
 import 'package:filbert/features/sync/data/sync_settings.dart';
@@ -86,6 +87,9 @@ void main() {
           syncEngineProvider.overrideWithValue(engine),
           blobDownloaderProvider.overrideWithValue(downloader),
           drivePurgeProvider.overrideWithValue(purge),
+          conflictRepositoryProvider.overrideWithValue(
+            FakeConflictRepository(),
+          ),
           localChangesProvider.overrideWithValue(changes.stream),
           clockProvider.overrideWithValue(time),
         ],

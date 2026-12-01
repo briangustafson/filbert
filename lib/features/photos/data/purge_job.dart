@@ -1,4 +1,5 @@
-import 'package:drift/drift.dart' show BooleanExpressionOperators, Value, Variable;
+import 'package:drift/drift.dart'
+    show BooleanExpressionOperators, Value, Variable;
 
 import '../../../core/clock/clock.dart';
 import '../../../core/db/app_database.dart';

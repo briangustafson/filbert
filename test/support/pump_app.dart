@@ -3,6 +3,7 @@ import 'package:filbert/app/router.dart';
 import 'package:filbert/core/auth/auth_service.dart';
 import 'package:filbert/core/settings/app_settings.dart';
 import 'package:filbert/features/sync/data/blob_availability.dart';
+import 'package:filbert/features/sync/data/conflicts.dart';
 import 'package:filbert/features/sync/data/sync_providers.dart';
 import 'package:filbert/features/sync/data/sync_settings.dart';
 import 'package:sync_engine/src/testing/fake_remote_store.dart';
@@ -56,6 +57,7 @@ Future<ProviderContainer> pumpFilbertApp(
   String? initialLocation,
   FakeBlobAvailability? blobAvailability,
   FakeBlobDownloader? downloader,
+  FakeConflictRepository? conflicts,
   Stream<void>? localChanges,
   SyncEngine? syncEngine,
   List<Override> overrides = const [],
@@ -103,6 +105,9 @@ Future<ProviderContainer> pumpFilbertApp(
         downloader ?? FakeBlobDownloader(),
       ),
       drivePurgeProvider.overrideWithValue(FakeDrivePurge()),
+      conflictRepositoryProvider.overrideWithValue(
+        conflicts ?? FakeConflictRepository(),
+      ),
       localChangesProvider.overrideWithValue(
         localChanges ?? const Stream.empty(),
       ),

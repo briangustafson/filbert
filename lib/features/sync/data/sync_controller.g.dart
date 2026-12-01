@@ -59,7 +59,7 @@ final class SyncControllerProvider
   }
 }
 
-String _$syncControllerHash() => r'cb5b6cf117ab94f725b2bb3cb7ac704bba809ea0';
+String _$syncControllerHash() => r'e428351644972ef0d9114afd937e136c32fa5cbb';
 
 /// Runs sync passes (m3-design §6.6): at launch and when sync is turned on,
 /// when the app comes back to the front, 5 s after the last local change,

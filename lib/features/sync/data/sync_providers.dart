@@ -16,6 +16,7 @@ import 'drift_local_store.dart';
 import 'drive_client.dart';
 import 'drive_purge.dart';
 import 'drive_remote_store.dart';
+import 'sync_settings.dart';
 
 part 'sync_providers.g.dart';
 
@@ -62,6 +63,7 @@ SyncEngine syncEngine(Ref ref) => SyncEngine(
   remote: ref.watch(remoteStoreProvider),
   deviceId: ref.watch(deviceInfoProvider).deviceId,
   now: () => ref.read(clockProvider).now().millisecondsSinceEpoch,
+  deviceName: () => ref.read(syncSettingsProvider).value?.deviceName,
 );
 
 /// Downloads other devices' originals (m3-design §6.5).
