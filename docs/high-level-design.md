@@ -210,7 +210,7 @@ appDataFolder/                  flat: no folders (M3)
   image-<uuid>.json             image metadata record (incl. edits)
   viewprefs-<uuid>.json         viewing-aid settings (M2)
   blob-<blob-uuid>.<ext>        original image files (immutable)
-  thumb-<blob-uuid>.jpg         small previews for fast project lists
+  thumb-<blob-uuid>.jpg         512 px thumbnail of the unedited original
   prompt-<uuid>.json            custom AI prompts (M4)
 ```
 
@@ -369,7 +369,7 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 
 - macOS app: desktop layout, file picker and drag-and-drop import, keyboard shortcuts.
 - Google Sign-In (incremental scopes); settings to enable/disable sync.
-- Sync engine over Drive `appDataFolder`: push/pull, Changes API, lazy blob download (background sync on Android dropped, m3-design §6.6).
+- Sync engine over Drive `appDataFolder`: push/pull, Changes API, eager blob downloads, thumbnails first (m3-design §2); sync while the app is in use (background sync on Android dropped, m3-design §6.6).
 - Conflict UI; duplicate-name handling.
 - Google Photos import via the Photos Picker API on macOS (Android's system picker already includes Google Photos).
 
@@ -435,5 +435,6 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 | Web hosting and OAuth origin | M10 |
 | Future: bring-your-own-API-key AI mode | After M4 |
 | Future: Merge projects action | Unscheduled |
+| Future (from M3, m3-design §14): periodic background sync on Android; the Photos Picker API on Android if the system picker's Google Photos support proves patchy; remember the Mac window size; a cellular-data setting for original downloads | Unscheduled |
 | Future: additional sync backends (Dropbox, iCloud, WebDAV) behind a `SyncBackend` interface | Unscheduled |
 | Future: ML-based canvas detection if OpenCV accuracy is insufficient | Based on M1 evaluation |

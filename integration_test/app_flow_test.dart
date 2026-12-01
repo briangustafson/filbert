@@ -1,22 +1,27 @@
-// End-to-end flows on an Android emulator (m1-design §8, m2-design §7):
-// M1's photo editing, and M2's viewing aids and export.
+// End-to-end flows on an Android emulator (m1-design §8, m2-design §7,
+// m3-design §12): M1's photo editing, M2's viewing aids and export, and
+// M3's sync between two devices.
 //
 //   flutter test integration_test -d emulator-5554
+//   flutter test integration_test -d macos
 //
 // `flutter test` uninstalls the app afterwards, deleting its data on the
 // device: run it on an emulator only.
 //
 // Everything is real (database, files, rendering, OpenCV detection) except
 // the system photo picker, which a test can't drive: a fake hands over a
-// generated photo of a canvas. The database is in memory and files go to a
+// generated photo of a canvas. The sync flow also fakes Google: sign-in,
+// and Drive as an in-memory store both devices share. The database is in memory and files go to a
 // temp folder, so the test itself never reads or writes the app's own data.
 // Both flows are in one file so CI builds the app once.
 
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:filbert/app/app.dart';
 import 'package:filbert/app/router.dart';
@@ -35,12 +40,22 @@ import 'package:filbert/features/photos/data/photo_source.dart';
 import 'package:filbert/features/photos/domain/project_image.dart';
 import 'package:filbert/features/projects/data/project_repository.dart';
 import 'package:filbert/features/photo_viewer/photo_page.dart';
+import 'package:filbert/features/projects/domain/project.dart';
+import 'package:filbert/features/projects/ui/project_name_field.dart';
+import 'package:filbert/features/sync/data/sync_controller.dart';
+import 'package:filbert/features/sync/data/sync_providers.dart';
+import 'package:filbert/features/sync/data/sync_settings.dart';
+import 'package:filbert/core/auth/auth_service.dart';
+import 'package:filbert/features/photos/data/photo_imports.dart';
+import 'package:sync_engine/sync_engine.dart';
+import 'package:sync_engine/testing.dart';
 import 'package:filbert/features/view_aids/ui/shaded_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../test/support/fake_sync.dart';
 import '../test/support/synthetic_canvas.dart';
 
 /// The app with a real, empty in-memory database and files in a temp
@@ -268,6 +283,76 @@ void main() {
     );
     _phase('M2 done');
   });
+
+  testWidgets('M3: a project made on one device continues on another; an '
+      'offline edit on both is resolved through the prompt; nothing is lost', (
+    tester,
+  ) async {
+    // Two devices: two databases, on purpose.
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final drive = FakeRemoteStore();
+    final mac = await _device('Studio Mac', drive);
+    final phone = await _device('Pixel', drive);
+
+    _phase('M3 the Mac: new project, a photo, a name');
+    await _show(tester, mac);
+    final projectId = await _newProject(tester, mac.container);
+    await _tap(tester, find.text('Add photo'));
+    await _chooseFromDevice(tester);
+    await _waitFor(() async => (await mac.photos(projectId)).length == 1);
+    await _tap(tester, find.byType(ProjectNameField));
+    await tester.enterText(find.byType(TextField), 'Harbour');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await _waitFor(
+      () async => (await mac.project(projectId))?.name == 'Harbour',
+    );
+    await mac.sync();
+
+    _phase('M3 the phone: the project arrives with its photo');
+    await _show(tester, phone);
+    await phone.sync();
+    await _pumpUntil(tester, find.text('Harbour'));
+    await phone.originalsArrive(projectId, 1);
+    await _tap(tester, find.text('Harbour'));
+    await _pumpUntil(tester, find.text('Add photo'));
+    await _pumpUntil(tester, find.byType(Image));
+
+    _phase('M3 both offline: each renames it and adds a photo');
+    mac.online = phone.online = false;
+    await mac.rename(projectId, 'Harbour at dusk');
+    await mac.addPhoto(projectId);
+    await tester.pump(const Duration(milliseconds: 50));
+    await phone.rename(projectId, 'Harbour, evening'); // the newer
+    await phone.addPhoto(projectId);
+
+    _phase('M3 back online: the phone, syncing second, has a conflict');
+    mac.online = phone.online = true;
+    await mac.sync();
+    await phone.sync();
+    await _tap(tester, find.byTooltip('Back'));
+    await _tap(tester, find.byTooltip('Sync conflicts'));
+    await _pumpUntil(tester, find.text('Changed here and on Studio Mac'));
+    expect(find.text('This device (Pixel)'), findsOneWidget);
+    expect(find.text('Harbour at dusk'), findsOneWidget);
+
+    _phase('M3 keep the phone\'s (newer, preselected)');
+    await _tap(tester, find.text('Keep selected'));
+    await _pumpUntil(tester, find.text('No conflicts'));
+    await phone.sync();
+    await mac.sync();
+
+    _phase('M3 both have the kept name and all three photos');
+    for (final device in [mac, phone]) {
+      expect(
+        (await device.project(projectId))?.name,
+        'Harbour, evening',
+        reason: device.name,
+      );
+      await device.originalsArrive(projectId, 3);
+    }
+    _phase('M3 done');
+  });
 }
 
 /// Taps the aid toolbar's [name] button, first showing the chrome if it
@@ -295,9 +380,10 @@ Future<void> _waitFor(
   }
 }
 
-/// Android asks camera or device first; macOS opens the picker directly.
+/// Android asks camera or device first; macOS asks files or Google Photos.
 Future<void> _chooseFromDevice(WidgetTester tester) async {
   if (Platform.isAndroid) await _tap(tester, find.text('Choose from device'));
+  if (Platform.isMacOS) await _tap(tester, find.text('Choose files'));
 }
 
 /// Logs progress, so a CI run that hangs shows where.
@@ -391,3 +477,155 @@ void _expectAbove(WidgetTester tester, Finder upper, Finder lower) => expect(
   tester.getRect(upper).bottom,
   lessThanOrEqualTo(tester.getRect(lower).top),
 );
+
+/// One device in the sync flow: its own database and files, signed in, sync
+/// on, reaching [drive] through a network that can be switched off.
+class _Device {
+  _Device._(this.name, this.container, this.db, this.files, this._network);
+
+  final String name;
+  final ProviderContainer container;
+  final AppDatabase db;
+  final FileStore files;
+  final _Network _network;
+
+  set online(bool value) => _network.online = value;
+
+  Future<Project?> project(String id) =>
+      container.read(projectRepositoryProvider).watch(id).first;
+
+  Future<List<ProjectImage>> photos(String projectId) =>
+      container.read(imageRepositoryProvider).watchForProject(projectId).first;
+
+  Future<void> rename(String projectId, String name) =>
+      container.read(projectRepositoryProvider).update(projectId, name: name);
+
+  Future<void> addPhoto(String projectId) async {
+    final before = (await photos(projectId)).length;
+    await container
+        .read(photoImportsProvider.notifier)
+        .pickFromDevice(projectId);
+    expect(await photos(projectId), hasLength(before + 1));
+  }
+
+  /// Sync now, as Settings does; it must succeed.
+  Future<void> sync() async {
+    final controller = container.read(syncControllerProvider.notifier);
+    await controller.syncNow();
+    expect(
+      container.read(syncControllerProvider),
+      SyncStatus.idle,
+      reason: name,
+    );
+  }
+
+  /// Waits until [projectId] has [count] photos, each original on this
+  /// device (other devices' arrive through the downloader).
+  Future<void> originalsArrive(String projectId, int count) =>
+      _waitFor(() async {
+        final all = await photos(projectId);
+        if (all.length != count) return false;
+        for (final photo in all) {
+          if (!await files.blobFile(photo.blobId, 'jpg').exists()) return false;
+        }
+        return true;
+      }, timeout: const Duration(seconds: 60));
+}
+
+Future<_Device> _device(String name, FakeRemoteStore drive) async {
+  final root = await Directory.systemTemp.createTemp('sync_flow');
+  addTearDown(() => root.delete(recursive: true));
+  final db = AppDatabase(NativeDatabase.memory());
+  addTearDown(db.close);
+  await DriftSettingsStore(db).setAutoCropOnAdd(false);
+  final settings = DriftSyncSettingsStore(db);
+  await settings.turnOn('painter@example.com');
+  await settings.setDeviceName(name);
+  final files = LocalFileStore(
+    supportDir: Directory('${root.path}/support'),
+    cacheDir: Directory('${root.path}/cache'),
+  );
+  final network = _Network(drive);
+  final container = ProviderContainer(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      deviceInfoProvider.overrideWithValue(
+        await StoredDeviceInfo.loadOrCreate(
+          db,
+          UuidV7IdGenerator(const SystemClock()),
+        ),
+      ),
+      fileStoreProvider.overrideWithValue(files),
+      photoSourceProvider.overrideWithValue(_SyntheticPhotoSource(root)),
+      authServiceProvider.overrideWithValue(
+        FakeAuthService()..signedIn = const AuthAccount('painter@example.com'),
+      ),
+      remoteStoreProvider.overrideWithValue(network),
+    ],
+  );
+  addTearDown(container.dispose);
+  // Kept running while the other device is on screen, as on a real one.
+  container.listen(syncControllerProvider, (_, _) {});
+  return _Device._(name, container, db, files, network);
+}
+
+/// Shows [device]'s app.
+Future<void> _show(WidgetTester tester, _Device device) async {
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      key: ValueKey(device.name),
+      container: device.container,
+      child: const FilbertApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// [drive], or no connection while [online] is false.
+class _Network implements RemoteStore {
+  _Network(this._drive);
+
+  final FakeRemoteStore _drive;
+  var online = true;
+
+  Future<T> _go<T>(Future<T> Function() request) async {
+    if (!online) {
+      throw const RemoteUnavailable('offline', UnavailableReason.offline);
+    }
+    return request();
+  }
+
+  @override
+  Future<RemoteChanges> changes(String? pageToken) =>
+      _go(() => _drive.changes(pageToken));
+
+  @override
+  Future<List<RemoteFile>> findByName(String name) =>
+      _go(() => _drive.findByName(name));
+
+  @override
+  Future<({String content, int version})> read(String fileId) =>
+      _go(() => _drive.read(fileId));
+
+  @override
+  Future<int> version(String fileId) => _go(() => _drive.version(fileId));
+
+  @override
+  Future<RemoteFile> create(String name, String content) =>
+      _go(() => _drive.create(name, content));
+
+  @override
+  Future<RemoteFile> update(String fileId, String content) =>
+      _go(() => _drive.update(fileId, content));
+
+  @override
+  Future<RemoteFile> upload(String name, Uint8List bytes, String mimeType) =>
+      _go(() => _drive.upload(name, bytes, mimeType));
+
+  @override
+  Future<Uint8List> download(String fileId) =>
+      _go(() => _drive.download(fileId));
+
+  @override
+  Future<void> delete(String fileId) => _go(() => _drive.delete(fileId));
+}
