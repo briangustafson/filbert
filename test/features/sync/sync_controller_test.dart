@@ -214,4 +214,25 @@ void main() {
     await async.flushMicrotasks();
     expect(engine.passes, 2);
   });
+
+  run('leaving the app pushes a waiting change at once', true, (async) async {
+    await async.elapse(const Duration(seconds: 10));
+    changes.add(null);
+    await async.elapse(const Duration(seconds: 2));
+    unawaited(controller().onLeave());
+    await async.flushMicrotasks();
+    expect(engine.passes, 2);
+    await async.elapse(const Duration(minutes: 1));
+    expect(engine.passes, 2, reason: 'the debounced one was replaced');
+  });
+
+  run('leaving while backing off waits for the retry', false, (async) async {
+    engine.failWith = UnavailableReason.offline;
+    unawaited(store.turnOn('painter@example.com'));
+    await async.flushMicrotasks();
+    await async.elapse(const Duration(seconds: 2));
+    unawaited(controller().onLeave());
+    await async.flushMicrotasks();
+    expect(engine.passes, 1);
+  });
 }

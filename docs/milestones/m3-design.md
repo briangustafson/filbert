@@ -17,7 +17,7 @@ M3 brings Filbert to the Mac and lets one person's devices share their projects 
 - Google Sign-In, asked for only when the user turns on sync or first uses Google Photos on the Mac; Sync settings.
 - The sync engine (`packages/sync_engine`) over Drive `appDataFolder`: push, pull through the Changes API, blobs before records, tombstones, conflict detection, duplicate default names.
 - Conflict prompt (per record, newest preselected) and a badge for pending conflicts.
-- Background sync on Android (WorkManager), if a token can be had without the app open (§6.6).
+- ~~Background sync on Android (WorkManager)~~ dropped from M3 in T11; sync also runs when the app goes to the background (§6.6).
 - Google Photos import through the Photos Picker API, on macOS only (§9).
 
 **Out of scope (later milestones)**
@@ -57,6 +57,7 @@ project backup, export and import (M8, §8) · iOS and web (M9, M10) · macOS di
 2. **No dirty flag** (HLD §4 said local bookkeeping holds a dirty flag): change is detected by hash (proposal 3). (HLD §4 updated.)
 3. **macOS distribution decision moves** past M3 (proposal 7). (HLD §12 updated.)
 4. **Project backup moves to a new M8**, with Import project added to Export project (HLD §6.3 had export only, in M3). iOS and web become M9 and M10. (HLD §6.3, §7, §11, §12 updated.)
+5. **No periodic background sync** on Android (HLD §6.4, §7, §11): dropped in T11 (§6.6). (HLD updated.)
 
 ---
 
@@ -293,7 +294,8 @@ appDataFolder/
 ### 6.6 When sync runs
 
 - At launch and on resume; 5 s after the last local change (debounced); every 15 min while the app is open; **Sync now** in Settings.
-- **Android background**: a WorkManager periodic task (every 6 h, on any network) running one sync pass in a background isolate with its own Drift connection. It needs an access token without UI; T11 checks that `google_sign_in` can give one there. If it can't, background sync is dropped from M3 (sync on open and resume still covers the exit criteria) and noted for later.
+- **When the app goes to the background** (added in T11): view prefs are flushed, then a pass pushes what's waiting at once, rather than after the 5 s debounce, which Android may not let finish. It respects the backoff.
+- **No periodic background sync** (decided by Brian in T11): Filbert syncs only while it's in use. Sync on open, resume and leaving covers the exit criteria; the cost of dropping it is that a phone opened with no signal has only what it had the last time Filbert ran online. It would have needed `workmanager`, a database shared across isolates and a token without UI (from reading `google_sign_in_android` 7.2: restoring the sign-in needs an activity, but a token for an already-granted scope doesn't, so it looked feasible). Noted for later.
 - Only one pass runs at a time; a trigger during a pass queues one more.
 - Failures (offline, token expired, Drive quota) leave everything as it was; the status in Settings says what happened and the next trigger retries, backing off up to 15 min.
 - **As built in T9** (`SyncController`):
@@ -419,7 +421,7 @@ Approved by Brian (2026-11-18); versions are checked in the task that adds them.
 | `google_sign_in` | Sign-in and scopes (7.2) | T7 |
 | `googleapis` | Drive v3 client (19.0; `extension_google_sign_in_as_googleapis_auth` dropped in T8: `DriveAuthClient` adds the token) | T8 |
 | `http` | The Drive client (1.6), Photos Picker REST | T8, T12 |
-| `workmanager` | Android background sync | T11 |
+| ~~`workmanager`~~ | Android background sync, dropped in T11 (§6.6) | — |
 | `url_launcher` | Open the Photos picker (Show in Finder is native, §3.5) | T12 |
 | `crypto` | SHA-256 for record hashes (§5), in `sync_engine` | T5 |
 
@@ -430,7 +432,7 @@ Approved by Brian (2026-11-18); versions are checked in the task that adds them.
 | Item | When |
 |---|---|
 | ~~Does Drive v3 support a conditional update (If-Match or similar)?~~ No (T8, §6.3) | — |
-| Can `google_sign_in` give an access token in a WorkManager isolate? | T11 |
+| ~~Can `google_sign_in` give an access token in a WorkManager isolate?~~ Not tested: background sync was dropped (T11, §6.6) | — |
 | ~~Classification of `drive.appdata`~~ non-sensitive, basic verification only (T7, §6.7); `photospicker.mediaitems.readonly`'s label from the console | T12 |
 | ~~Does HEIC import work on macOS through the existing decode path?~~ Yes (T1, §3.1) | — |
-| Later ideas: the Photos Picker API on Android, if the system picker's Google Photos support proves patchy on phones painters use; remember the window size; a cellular-data setting for original downloads; merge projects | Later milestone |
+| Later ideas: the Photos Picker API on Android, if the system picker's Google Photos support proves patchy on phones painters use; remember the window size; a cellular-data setting for original downloads; merge projects; periodic background sync on Android (§6.6) | Later milestone |
