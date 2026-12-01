@@ -414,7 +414,7 @@ As built in T12:
 | Google Photos | Picker client against recorded responses; manual check in the Mac app |
 | macOS UI | Widget tests at desktop sizes (1200 × 800, 800 × 600): docked panel, shortcuts, drag and drop (simulated drop events), Save to file with a fake |
 | Conflicts UI | Widget tests: badge, cards, preselection, both choices |
-| Integration | `app_flow_test.dart` also on macOS (locally); a sync flow with a fake remote on CI's emulator; the exit criteria checked by Brian on the Mac and the Pixel 11 against real Drive |
+| Integration | `app_flow_test.dart` also on macOS (locally); a sync flow with a fake remote on CI's emulator; the exit criteria checked by Brian on the Mac and the Pixel 11 against real Drive. As built (T13): the M3 flow runs two devices in one test, each with its own real database, files and sync controller, sharing a `FakeRemoteStore` behind a switchable network; only sign-in and Drive are faked. It covers a project made in one device's UI arriving with its photo on the other, an offline rename on both resolved on the Conflicts screen, and offline photos from both reaching both |
 
 ---
 
@@ -444,4 +444,4 @@ Approved by Brian (2026-11-18); versions are checked in the task that adds them.
 | ~~Can `google_sign_in` give an access token in a WorkManager isolate?~~ Not tested: background sync was dropped (T11, §6.6) | — |
 | ~~Classification of the scopes~~ `drive.appdata` non-sensitive (T7), `photospicker.mediaitems.readonly` sensitive (T12), §6.7 | — |
 | ~~Does HEIC import work on macOS through the existing decode path?~~ Yes (T1, §3.1) | — |
-| Later ideas: the Photos Picker API on Android, if the system picker's Google Photos support proves patchy on phones painters use; remember the window size; a cellular-data setting for original downloads; merge projects; periodic background sync on Android (§6.6) | Later milestone |
+| ~~Later ideas~~ the Photos Picker API on Android, if the system picker's Google Photos support proves patchy on phones painters use; remember the window size; a cellular-data setting for original downloads; merge projects; periodic background sync on Android (§6.6). Carried to HLD §12 (T13) | — |

@@ -98,12 +98,13 @@ See m3-design §11: Xcode and an Apple developer team for phase 1; a Google Clou
 
 ### Wrap-up
 
-- [ ] **T13 — Integration test and M3 wrap-up**
+- [x] **T13 — Integration test and M3 wrap-up**
   - Integration: the app flow on macOS (locally) and a sync flow on CI's emulator with a fake remote.
   - Check M3 exit criteria (HLD §11) on the Mac and the Pixel 11 against real Drive, including both devices editing offline; fix polish issues found.
   - Update docs (HLD §6.2, §12 and anything else changed); resolve or carry forward open items (m3-design §14).
   - *Done when:* integration tests pass; exit criteria confirmed by you.
   - Depends on: T10, T11, T12
+  - *Result:* An M3 flow in `app_flow_test.dart`: two devices with real databases and sync controllers share a fake Drive; a project made on one arrives with its photo on the other, an offline rename on both is resolved on the Conflicts screen, and offline photos from both reach both (m3-design §12). All three flows pass on the emulator and on macOS. Checked by you on the Mac and the Pixel 11 against real Drive: a project continued across devices, a conflict on the name and a crop resolved through the prompt (with Undo back to the other crop), and offline edits on both with nothing lost. Docs: HLD §6.2, §11 (eager downloads) and §12 (M3's later ideas carried there). Also: `Runner.xcscheme` committed as Flutter writes it, and the `swiftpm/` folders ignored, so Mac builds leave the tree clean. Found: leftover Google sign-in screens in the emulator's Filbert task hid the test app; uninstalling the app cleared them.
 
 ## Changes between tasks
 
