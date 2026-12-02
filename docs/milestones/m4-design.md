@@ -122,10 +122,10 @@ New Drift table `prompts` (schema 4, migration and migration test):
 |---|---|
 | `id` | UUIDv7 |
 | `title` | Shown in the list; not empty |
-| `text` | Sent; not empty |
+| `body` | The prompt's text, sent; not empty (`body`, since Drift's column builder is named `text`) |
 | `createdAt`, `updatedAt`, `updatedByDeviceId`, `deletedAt` | As every record (engineering guidelines, Data) |
 
-`PromptRepository`: `watchAll()` (live ones, by title), `create(title, text)`, `update(id, title, text)`, `delete(id)` (tombstone). Built-ins are not stored.
+`PromptRepository` (`lib/features/ai/data/`): `watchAll()` (live ones, by title ignoring case), `create(title, text)`, `update(id, title, text)`, `delete(id)` (tombstone; no restore, since nothing offers Undo). Title and text are trimmed; blank ones are refused. Built-ins are not stored.
 
 ### 4.4 Own prompts: sync
 

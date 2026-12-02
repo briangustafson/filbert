@@ -10,6 +10,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -127,6 +128,34 @@ void main() {
         expect(await db.select(db.syncState).get(), isEmpty);
         expect(await db.select(db.blobSync).get(), isEmpty);
         expect(await db.select(db.syncConflicts).get(), isEmpty);
+      },
+    );
+  });
+
+  test('v3 → v4 keeps the data; prompts start empty', () async {
+    const project = v3.ProjectsData(
+      id: 'p1',
+      createdAt: 1,
+      updatedAt: 2,
+      updatedByDeviceId: 'd',
+      name: 'Still life',
+      nameIsDefault: 1,
+      sizeKind: 'none',
+      startNotes: 'Warm light',
+    );
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, old) => batch.insert(old.projects, project),
+      validateItems: (db) async {
+        expect(
+          (await db.select(db.projects).get()).single.toJson(),
+          project.toJson(),
+        );
+        expect(await db.select(db.prompts).get(), isEmpty);
       },
     );
   });

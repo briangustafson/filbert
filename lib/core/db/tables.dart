@@ -90,6 +90,15 @@ class ViewPrefs extends Table with SyncedColumns {
   TextColumn get prefsJson => text()();
 }
 
+/// The user's own Ask AI prompts (m4-design §4.3); built-ins aren't stored.
+@DataClassName('PromptRecord')
+class Prompts extends Table with SyncedColumns {
+  TextColumn get title => text()();
+
+  /// The prompt's text (`text` is taken by Drift's column builder).
+  TextColumn get body => text()();
+}
+
 /// Local-only undo history; never synced.
 @DataClassName('ImageEditHistoryEntry')
 class ImageEditHistory extends Table {

@@ -32,8 +32,8 @@ void main() {
     editsJson: '{"v":1,"quarterTurns":0}',
   );
 
-  test('schema version is 3', () {
-    expect(db.schemaVersion, 3);
+  test('schema version is 4', () {
+    expect(db.schemaVersion, 4);
   });
 
   test('projects: defaults and round-trip', () async {

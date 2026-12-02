@@ -20,6 +20,7 @@ part 'app_database.g.dart';
     SyncStates,
     BlobSyncs,
     SyncConflicts,
+    Prompts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -29,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(driftDatabase(name: 'filbert'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -48,6 +49,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(schema.syncState);
         await m.createTable(schema.blobSync);
         await m.createTable(schema.syncConflicts);
+      },
+      // Own Ask AI prompts (m4-design §4.3).
+      from3To4: (m, schema) async {
+        await m.createTable(schema.prompts);
       },
     ),
   );
