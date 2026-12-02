@@ -28,10 +28,11 @@ Nothing to set up. For the manual checks in T5 and T6: the Claude and ChatGPT ap
   - Depends on: T2
   - *Result:* `RecordKind.prompt` (`prompt-<id>.json`, `title` and `text`), with `hasProject` (prompts don't wait for a project) and `newestWins` (view prefs and prompts). A deleted prompt stays deleted against a newer edit. The changes token is saved with the kinds the pass knew; a build that knows more starts from a full listing once, so prompts an older build skipped are found (§4.4). `DriftLocalStore` maps `prompts` (`body` ↔ `text`); prompt writes trigger sync; the Conflicts screen skips prompts. Six new shared scenarios, run in the package and on Drift. 815 app tests and 59 package tests pass.
 
-- [ ] **T4 — Ask AI sheet**
+- [x] **T4 — Ask AI sheet**
   - **Ask AI…** in the photo screen menu; the sheet (§3): prompt list, editable text, Save as my prompt, edit and delete own prompts, include options; Send calls `AiProvider` (a fake until T5).
   - *Done when:* widget tests (§7) on phone and desktop sizes.
   - Depends on: T1, T2
+  - *Result:* `lib/features/ai/ui/`: `AskAiSheet` (built-ins, My prompts with an edit icon, the text box with Save as my prompt and the compare hint, Include, one button per `AiProvider` target, pinned) and `prompt_dialogs.dart` (title; edit with Delete, which asks). Images are the cached 2048 px previews, painting first. `aiProviderProvider` is `ClipboardOnlyAiProvider` (copies the text) until T5; `ownPromptsProvider`. Ask AI… after Export… in the photo menu. 17 widget tests at phone and desktop sizes (`FakeAiProvider`, `FakePromptRepository`); 832 pass. Checked on the emulator: the sheet opens and Share… copies the prompt.
 
 - [ ] **T5 — Hand-off on Android**
   - Add `share_plus`; `HandoffAiProvider` (§5.1–5.2): previews to temp files, clipboard, share sheet; temp files cleared at launch.

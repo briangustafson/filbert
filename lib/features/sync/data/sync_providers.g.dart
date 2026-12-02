@@ -236,15 +236,15 @@ final class DownloadingProvider
 
 String _$downloadingHash() => r'252c4ca3b0b60ed7f46aa549fedd69c1610ef50f';
 
-/// Fires on every write to synced records: projects, images, view prefs
-/// (m3-design §6.6, the debounced trigger). A pass's own writes fire too;
+/// Fires on every write to synced records: projects, images, view prefs,
+/// own prompts (m3-design §6.6, the debounced trigger). A pass's own writes fire too;
 /// the controller ignores those.
 
 @ProviderFor(localChanges)
 final localChangesProvider = LocalChangesProvider._();
 
-/// Fires on every write to synced records: projects, images, view prefs
-/// (m3-design §6.6, the debounced trigger). A pass's own writes fire too;
+/// Fires on every write to synced records: projects, images, view prefs,
+/// own prompts (m3-design §6.6, the debounced trigger). A pass's own writes fire too;
 /// the controller ignores those.
 
 final class LocalChangesProvider
@@ -255,8 +255,8 @@ final class LocalChangesProvider
           Raw<Stream<void>>
         >
     with $Provider<Raw<Stream<void>>> {
-  /// Fires on every write to synced records: projects, images, view prefs
-  /// (m3-design §6.6, the debounced trigger). A pass's own writes fire too;
+  /// Fires on every write to synced records: projects, images, view prefs,
+  /// own prompts (m3-design §6.6, the debounced trigger). A pass's own writes fire too;
   /// the controller ignores those.
   LocalChangesProvider._()
     : super(
@@ -292,7 +292,7 @@ final class LocalChangesProvider
   }
 }
 
-String _$localChangesHash() => r'1e83021106415e2bf328d63eaf5cbf830ba49137';
+String _$localChangesHash() => r'b97043dbeec40c8e97028d140cfe3dbd13f733e8';
 
 @ProviderFor(drivePurge)
 final drivePurgeProvider = DrivePurgeProvider._();

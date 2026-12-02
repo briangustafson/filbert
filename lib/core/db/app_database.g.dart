@@ -3059,7 +3059,8 @@ class $SyncStatesTable extends SyncStates
 }
 
 class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
-  /// `project` · `image` · `viewPrefs` (the record format's `kind`).
+  /// `project` · `image` · `viewPrefs` · `prompt` (the record format's
+  /// `kind`).
   final String kind;
   final String recordId;
   final String driveFileId;

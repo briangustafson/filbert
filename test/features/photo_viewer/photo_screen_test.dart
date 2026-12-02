@@ -197,6 +197,7 @@ void main() {
       expect(await menuItems(tester), [
         'Crop/rotate',
         'Export…',
+        'Ask AI…',
         'Set as reference',
         'Delete',
       ]);
@@ -205,7 +206,12 @@ void main() {
     testWidgets('the reference: Delete only', (tester) async {
       await images.setAsReference(projectId, a.id);
       await open(tester, a.id);
-      expect(await menuItems(tester), ['Crop/rotate', 'Export…', 'Delete']);
+      expect(await menuItems(tester), [
+        'Crop/rotate',
+        'Export…',
+        'Ask AI…',
+        'Delete',
+      ]);
     });
 
     testWidgets('Undo, Redo, Revert appear only when they apply', (
@@ -219,6 +225,7 @@ void main() {
         'Undo',
         'Revert to original',
         'Export…',
+        'Ask AI…',
         'Set as reference',
         'Delete',
       ]);
@@ -229,6 +236,7 @@ void main() {
         'Crop/rotate',
         'Redo',
         'Export…',
+        'Ask AI…',
         'Set as reference',
         'Delete',
       ]);
@@ -240,6 +248,7 @@ void main() {
         'Undo',
         'Revert to original',
         'Export…',
+        'Ask AI…',
         'Set as reference',
         'Delete',
       ]);
@@ -260,6 +269,7 @@ void main() {
         'Crop/rotate',
         'Undo',
         'Export…',
+        'Ask AI…',
         'Set as reference',
         'Delete',
       ]);

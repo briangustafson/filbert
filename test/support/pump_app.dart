@@ -29,6 +29,10 @@ import 'package:filbert/features/export/data/gallery_saver.dart';
 import 'package:filbert/features/export/data/render_service.dart';
 import 'package:filbert/features/photos/data/google_photos_import.dart';
 
+import 'package:filbert/features/ai/data/ai_providers.dart';
+import 'package:filbert/features/ai/data/prompt_repository.dart';
+
+import 'fake_ai.dart';
 import 'fake_export.dart';
 import 'fake_photos.dart';
 import 'fake_project_repository.dart';
@@ -62,6 +66,8 @@ Future<ProviderContainer> pumpFilbertApp(
   FakeConflictRepository? conflicts,
   Stream<void>? localChanges,
   SyncEngine? syncEngine,
+  FakePromptRepository? prompts,
+  FakeAiProvider? ai,
   List<Override> overrides = const [],
 }) async {
   // Off unless a test is about it, so adding photos stays on the project.
@@ -126,6 +132,10 @@ Future<ProviderContainer> pumpFilbertApp(
               now: () => 0,
             ),
       ),
+      promptRepositoryProvider.overrideWithValue(
+        prompts ?? FakePromptRepository(),
+      ),
+      aiProviderProvider.overrideWithValue(ai ?? FakeAiProvider()),
       ...overrides,
     ],
   );
