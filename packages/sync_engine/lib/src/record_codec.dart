@@ -84,6 +84,10 @@ class RecordCodec {
       (name: 'projectId', type: FieldType.string, nullable: false),
       (name: 'prefs', type: FieldType.object, nullable: false),
     ],
+    RecordKind.prompt: [
+      (name: 'title', type: FieldType.string, nullable: false),
+      (name: 'text', type: FieldType.string, nullable: false),
+    ],
   };
 
   Map<String, Object?> toJson(SyncRecord record) => {

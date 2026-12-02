@@ -26,6 +26,7 @@ void main() {
   Future<void> syncedBefore(String account) async {
     await put(AppMetaKeys.syncAccount, account);
     await put(AppMetaKeys.changesPageToken, '42');
+    await put(AppMetaKeys.changesPageTokenKinds, 'image,project');
     await put(AppMetaKeys.lastSyncAt, '1000');
     await db
         .into(db.syncStates)
@@ -95,6 +96,7 @@ void main() {
     expect(await bookkeepingRows(), 0);
     final values = await meta();
     expect(values[AppMetaKeys.changesPageToken], isNull);
+    expect(values[AppMetaKeys.changesPageTokenKinds], isNull);
     expect(values[AppMetaKeys.lastSyncAt], isNull);
     expect(values[AppMetaKeys.syncAccount], 'painter@example.com');
     expect(values[AppMetaKeys.syncEnabled], 'true');

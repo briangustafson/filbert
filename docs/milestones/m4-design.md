@@ -129,7 +129,10 @@ New Drift table `prompts` (schema 4, migration and migration test):
 
 ### 4.4 Own prompts: sync
 
-A new record kind in `packages/sync_engine`: JSON `kind` `prompt`, file name `prompt-<id>.json` (m3-design §5, §6.2), fields `title` and `text`. `DriftLocalStore` reads and writes the table. Conflicts follow proposal 4: newest `updatedAt` wins with no prompt, as for view prefs. Older Filbert builds hold a `prompt` record they don't know as unknown (m3-design §5) and keep syncing everything else.
+A new record kind in `packages/sync_engine`: JSON `kind` `prompt`, file name `prompt-<id>.json` (m3-design §5, §6.2), fields `title` and `text` (the table's `body`). A prompt belongs to no project, so it never waits for one. `DriftLocalStore` reads and writes the table, and saving a prompt triggers a sync like any other change.
+
+- **Conflicts** follow proposal 4: edited on two devices, the newer `updatedAt` wins with no conflict card, as for view prefs. Deleted on one and edited on the other, it **stays deleted**, even when the edit is newer (decided in T3).
+- **Older builds** skip `prompt-` files, since they don't know the file name, and keep syncing everything else. They also move their changes token past them, so after updating they wouldn't see those prompts until each changed again. So the changes token is saved with the record kinds the pass knew (`changes_page_token_kinds` in `app_meta`); a build that knows a kind not in that list starts its next pass from a full listing, once (decided in T3). Files already synced are only listed, not read again.
 
 ---
 

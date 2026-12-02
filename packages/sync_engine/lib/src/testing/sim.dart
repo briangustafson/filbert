@@ -144,6 +144,16 @@ class SimDevice {
     'prefs': {'v': 1, 'bands': bands},
   });
 
+  /// One of the user's own Ask AI prompts (m4-design §4.3).
+  Future<SyncRecord> newPrompt({
+    String? id,
+    String title = 'Check edges',
+    String text = 'Where are my edges too hard?',
+  }) => _create(RecordKind.prompt, id ?? _id('prompt'), {
+    'title': title,
+    'text': text,
+  });
+
   Future<SyncRecord> edit(RecordKey key, Map<String, Object?> fields) async {
     final record = (await data.record(key))!
         .edited(now: sim.now(), deviceId: deviceId, fields: fields);

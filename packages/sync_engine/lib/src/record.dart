@@ -1,9 +1,11 @@
-/// The kinds of synced record (m3-design §5), in dependency order: an image
-/// needs its project, view prefs need theirs.
+/// The kinds of synced record (m3-design §5, m4-design §4.4), in
+/// dependency order: an image needs its project, view prefs need theirs.
+/// A prompt belongs to no project.
 enum RecordKind {
   project('project', 'project'),
   image('image', 'image'),
-  viewPrefs('viewPrefs', 'viewprefs');
+  viewPrefs('viewPrefs', 'viewprefs'),
+  prompt('prompt', 'prompt');
 
   const RecordKind(this.wire, this.filePrefix);
 
@@ -12,6 +14,13 @@ enum RecordKind {
 
   /// The Drive file name's prefix (§6.2): `<prefix>-<id>.json`.
   final String filePrefix;
+
+  /// Its records have a `projectId`, and wait for that project.
+  bool get hasProject => this == image || this == viewPrefs;
+
+  /// Offline edits on two devices aren't a conflict: the newer one wins
+  /// (m3-design proposal 4, m4-design proposal 4).
+  bool get newestWins => this == viewPrefs || this == prompt;
 
   static RecordKind? fromWire(String? wire) {
     for (final kind in values) {

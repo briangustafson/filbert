@@ -15,7 +15,7 @@ import '../../photos/data/edit_history_table.dart';
 typedef OriginalThumbnail = Future<Uint8List?> Function(String blobId);
 
 /// The sync engine's [LocalStore] on the app's database (m3-design §6.1):
-/// projects, images and view prefs as [SyncRecord]s, and the local-only
+/// projects, images, view prefs and own prompts as [SyncRecord]s, and the local-only
 /// sync tables (§4).
 class DriftLocalStore implements LocalStore {
   DriftLocalStore({
@@ -36,6 +36,7 @@ class DriftLocalStore implements LocalStore {
     for (final p in await _db.select(_db.projects).get()) projectRecord(p),
     for (final i in await _db.select(_db.images).get()) imageRecord(i),
     for (final v in await _db.select(_db.viewPrefs).get()) viewPrefsRecord(v),
+    for (final p in await _db.select(_db.prompts).get()) promptRecord(p),
   ];
 
   @override
@@ -56,6 +57,11 @@ class DriftLocalStore implements LocalStore {
           _db.viewPrefs,
         )..where((t) => t.id.equals(key.id))).getSingleOrNull();
         return row == null ? null : viewPrefsRecord(row);
+      case RecordKind.prompt:
+        final row = await (_db.select(
+          _db.prompts,
+        )..where((t) => t.id.equals(key.id))).getSingleOrNull();
+        return row == null ? null : promptRecord(row);
     }
   }
 
@@ -135,6 +141,17 @@ class DriftLocalStore implements LocalStore {
     fields: {'projectId': v.projectId, 'prefs': jsonDecode(v.prefsJson)},
   );
 
+  /// An own prompt; the table's `body` is the record's `text`.
+  static SyncRecord promptRecord(PromptRecord p) => _record(
+    RecordKind.prompt,
+    id: p.id,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+    updatedByDeviceId: p.updatedByDeviceId,
+    deletedAt: p.deletedAt,
+    fields: {'title': p.title, 'text': p.body},
+  );
+
   static double? _real(Object? value) => (value as num?)?.toDouble();
 
   static ProjectsCompanion _projectRow(SyncRecord r) {
@@ -205,6 +222,16 @@ class DriftLocalStore implements LocalStore {
         prefsJson: canonicalJson(r.fields['prefs']),
       );
 
+  static PromptsCompanion _promptRow(SyncRecord r) => PromptsCompanion.insert(
+    id: r.id,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    updatedByDeviceId: r.updatedByDeviceId,
+    deletedAt: Value(r.deletedAt),
+    title: r.fields['title']! as String,
+    body: r.fields['text']! as String,
+  );
+
   /// Writes [record] as it is: a pulled version, or one the engine stamped.
   /// A pulled crop goes into the image's undo history, so Undo returns to
   /// what this device had (decided in T6).
@@ -231,6 +258,8 @@ class DriftLocalStore implements LocalStore {
         await _db
             .into(_db.viewPrefs)
             .insertOnConflictUpdate(_viewPrefsRow(record));
+      case RecordKind.prompt:
+        await _db.into(_db.prompts).insertOnConflictUpdate(_promptRow(record));
     }
   }
 
@@ -278,6 +307,21 @@ class DriftLocalStore implements LocalStore {
                 ..where((m) => m.key.equals(AppMetaKeys.changesPageToken)))
               .getSingleOrNull())
           ?.value;
+
+  @override
+  Future<Set<String>> pageTokenKinds() async {
+    final value =
+        (await (_db.select(_db.appMeta)..where(
+                  (m) => m.key.equals(AppMetaKeys.changesPageTokenKinds),
+                ))
+                .getSingleOrNull())
+            ?.value;
+    return {
+      if (value != null)
+        for (final kind in value.split(','))
+          if (kind.isNotEmpty) kind,
+    };
+  }
 
   @override
   Future<void> apply(LocalBatch batch) => _db.transaction(() async {
@@ -346,6 +390,17 @@ class DriftLocalStore implements LocalStore {
             AppMetaCompanion.insert(
               key: AppMetaKeys.changesPageToken,
               value: token,
+            ),
+          );
+    }
+    final kinds = batch.pageTokenKinds;
+    if (kinds != null) {
+      await _db
+          .into(_db.appMeta)
+          .insertOnConflictUpdate(
+            AppMetaCompanion.insert(
+              key: AppMetaKeys.changesPageTokenKinds,
+              value: (kinds.toList()..sort()).join(','),
             ),
           );
     }

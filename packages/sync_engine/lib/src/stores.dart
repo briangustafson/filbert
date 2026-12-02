@@ -132,13 +132,18 @@ class LocalBatch {
   /// The page token to save, once the batch is written.
   String? pageToken;
 
+  /// The record kinds (`kind` names) the pass that got [pageToken] knew;
+  /// saved with it.
+  Set<String>? pageTokenKinds;
+
   bool get isEmpty =>
       records.isEmpty &&
       states.isEmpty &&
       blobs.isEmpty &&
       conflicts.isEmpty &&
       resolvedConflicts.isEmpty &&
-      pageToken == null;
+      pageToken == null &&
+      pageTokenKinds == null;
 }
 
 /// The device's side (m3-design §6.1): Drift in the app (T6), memory in
@@ -158,8 +163,12 @@ abstract interface class LocalStore {
   /// The Changes API token from the last pass; null before the first.
   Future<String?> pageToken();
 
+  /// The record kinds saved with [pageToken]; empty if none were (a token
+  /// saved before this was kept).
+  Future<Set<String>> pageTokenKinds();
+
   /// Writes [batch] in one transaction: records in dependency order
-  /// (projects, images, view prefs), so the UI updates once.
+  /// (projects, images, view prefs, prompts), so the UI updates once.
   Future<void> apply(LocalBatch batch);
 
   /// An original's bytes; null if it isn't on this device.

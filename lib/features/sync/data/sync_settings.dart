@@ -112,6 +112,7 @@ class DriftSyncSettingsStore implements SyncSettingsStore {
     await (_db.delete(_db.appMeta)..where(
           (m) => m.key.isIn([
             AppMetaKeys.changesPageToken,
+            AppMetaKeys.changesPageTokenKinds,
             AppMetaKeys.lastSyncAt,
           ]),
         ))

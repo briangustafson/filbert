@@ -24,6 +24,7 @@ class MemoryLocalStore implements DeviceData {
   final _thumbs = <String, Uint8List>{};
   final _conflicts = <RecordKey, SyncConflict>{};
   String? _pageToken;
+  Set<String> _pageTokenKinds = {};
 
   /// How many batches were applied.
   var batches = 0;
@@ -75,6 +76,9 @@ class MemoryLocalStore implements DeviceData {
   Future<String?> pageToken() async => _pageToken;
 
   @override
+  Future<Set<String>> pageTokenKinds() async => Set.of(_pageTokenKinds);
+
+  @override
   Future<void> apply(LocalBatch batch) async {
     batches++;
     final sorted = [...batch.records]
@@ -92,6 +96,9 @@ class MemoryLocalStore implements DeviceData {
       _conflicts[conflict.key] = conflict;
     }
     if (batch.pageToken != null) _pageToken = batch.pageToken;
+    if (batch.pageTokenKinds case final kinds?) {
+      _pageTokenKinds = Set.of(kinds);
+    }
   }
 
   @override

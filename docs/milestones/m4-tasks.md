@@ -22,10 +22,11 @@ Nothing to set up. For the manual checks in T5 and T6: the Claude and ChatGPT ap
   - Depends on: —
   - *Result:* `prompts` table (`title`, `body`: `text` is Drift's builder) and schema 4, with `drift_schema_v4.json` and a v3 → v4 data test. `DriftPromptRepository` and `promptRepositoryProvider` in `lib/features/ai/data/`: by title ignoring case, trimmed, blanks refused, tombstone delete, no restore. Not yet a sync trigger (T3). 805 tests pass. Checked: the emulator's schema-3 database upgraded to 4 with its project kept.
 
-- [ ] **T3 — Sync own prompts**
+- [x] **T3 — Sync own prompts**
   - The `prompt` record kind in `packages/sync_engine` (`RecordCodec`, file names, newest-wins rule, proposal 4); `DriftLocalStore` reads and writes `prompts` (§4.4).
   - *Done when:* round-trip tests; new shared scenarios (created on one device, edited on both offline, deleted vs edited) pass in the package and against Drift.
   - Depends on: T2
+  - *Result:* `RecordKind.prompt` (`prompt-<id>.json`, `title` and `text`), with `hasProject` (prompts don't wait for a project) and `newestWins` (view prefs and prompts). A deleted prompt stays deleted against a newer edit. The changes token is saved with the kinds the pass knew; a build that knows more starts from a full listing once, so prompts an older build skipped are found (§4.4). `DriftLocalStore` maps `prompts` (`body` ↔ `text`); prompt writes trigger sync; the Conflicts screen skips prompts. Six new shared scenarios, run in the package and on Drift. 815 app tests and 59 package tests pass.
 
 - [ ] **T4 — Ask AI sheet**
   - **Ask AI…** in the photo screen menu; the sheet (§3): prompt list, editable text, Save as my prompt, edit and delete own prompts, include options; Send calls `AiProvider` (a fake until T5).
