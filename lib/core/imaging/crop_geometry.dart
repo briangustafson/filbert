@@ -14,6 +14,10 @@ import 'edits.dart';
 /// The crop is an axis-aligned [CropRect] in display space. It is stored as
 /// the quad of its corners in the original (normalized, ordered as the warp
 /// sees them: straightened space), plus the quarter turns.
+///
+/// Fitting is strict by default: inside the photo and its unstraightened
+/// frame. With `outside: true` both are grown by [CropEdit.maxOutside] on
+/// every side, for crops dragged past the photo's edges.
 
 /// A point in one of the centred spaces.
 typedef CropPoint = ({double x, double y});
@@ -191,43 +195,48 @@ class CropFrame {
 
   // --- Fitting ---
 
-  bool _pointFits(CropPoint p) {
+  bool _pointFits(CropPoint p, bool outside) {
     final e = _epsilon;
-    if (p.x.abs() > displayWidth / 2 + e) return false;
-    if (p.y.abs() > displayHeight / 2 + e) return false;
+    final m = outside ? CropEdit.maxOutside : 0.0;
+    if (p.x.abs() > displayWidth * (0.5 + m) + e) return false;
+    if (p.y.abs() > displayHeight * (0.5 + m) + e) return false;
     final o = _displayToOriginal(p);
-    return o.x >= -e &&
-        o.y >= -e &&
-        o.x <= sourceWidth + e &&
-        o.y <= sourceHeight + e;
+    return o.x >= -m * sourceWidth - e &&
+        o.y >= -m * sourceHeight - e &&
+        o.x <= (1 + m) * sourceWidth + e &&
+        o.y <= (1 + m) * sourceHeight + e;
   }
 
-  /// Whether [rect] lies within the photo and the frame. Both are convex,
-  /// so checking the corners is enough.
-  bool contains(CropRect rect) =>
-      rect.width > 0 && rect.height > 0 && rect.corners.every(_pointFits);
+  /// Whether [rect] lies within the photo and the frame (grown, with
+  /// [outside]). Both are convex, so checking the corners is enough.
+  bool contains(CropRect rect, {bool outside = false}) =>
+      rect.width > 0 &&
+      rect.height > 0 &&
+      rect.corners.every((p) => _pointFits(p, outside));
 
   /// [rect] made to fit: its centre moved towards the middle if outside,
   /// then shrunk about its centre as little as needed. Keeps the aspect.
-  CropRect fit(CropRect rect) {
-    if (contains(rect)) return rect;
+  CropRect fit(CropRect rect, {bool outside = false}) {
+    if (contains(rect, outside: outside)) return rect;
     var r = rect;
     final c = r.center;
-    if (!_pointFits(c)) {
+    if (!_pointFits(c, outside)) {
       final t = _search(
-        (t) => _pointFits((x: c.x * (1 - t), y: c.y * (1 - t))),
+        (t) => _pointFits((x: c.x * (1 - t), y: c.y * (1 - t)), outside),
       );
       r = r.translate(-c.x * t, -c.y * t);
     }
-    final s = _searchMax((s) => contains(r.scale(s)));
+    final s = _searchMax((s) => contains(r.scale(s), outside: outside));
     return r.scale(s);
   }
 
   /// As far from [from] (which fits) towards [to] as stays inside: for
   /// drags, so a handle stops at the edge instead of the crop jumping.
-  CropRect toward(CropRect from, CropRect to) {
-    if (contains(to)) return to;
-    final t = _searchMax((t) => contains(from.lerp(to, t)));
+  CropRect toward(CropRect from, CropRect to, {bool outside = false}) {
+    if (contains(to, outside: outside)) return to;
+    final t = _searchMax(
+      (t) => contains(from.lerp(to, t), outside: outside),
+    );
     return from.lerp(to, t);
   }
 
@@ -272,10 +281,13 @@ class CropFrame {
     );
   }
 
-  NormPoint _normalized(CropPoint p) => NormPoint(
-    (p.x / sourceWidth).clamp(0.0, 1.0),
-    (p.y / sourceHeight).clamp(0.0, 1.0),
-  );
+  NormPoint _normalized(CropPoint p) {
+    const lo = -CropEdit.maxOutside, hi = 1 + CropEdit.maxOutside;
+    return NormPoint(
+      (p.x / sourceWidth).clamp(lo, hi),
+      (p.y / sourceHeight).clamp(lo, hi),
+    );
+  }
 
   /// Reads [edits] back for the crop screen. Null if the crop isn't a
   /// straightened rectangle within the slider's range (e.g. a perspective

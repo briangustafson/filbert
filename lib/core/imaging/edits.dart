@@ -84,12 +84,23 @@ class Edits {
   String toString() => 'Edits(crop: $crop, quarterTurns: $quarterTurns)';
 }
 
-/// A crop: four corners, normalized 0–1, ordered top-left, top-right,
-/// bottom-right, bottom-left (clockwise on screen). Axis-aligned for a plain
-/// crop, a rotated rectangle when straightened, any convex quad for auto-crop.
+/// A crop: four corners, normalized (0–1 is the photo), ordered top-left,
+/// top-right, bottom-right, bottom-left (clockwise on screen). Axis-aligned
+/// for a plain crop, a rotated rectangle when straightened, any convex quad
+/// for auto-crop.
+///
+/// Corners may lie up to [maxOutside] of the photo's size beyond its edges;
+/// renders fill what's outside the photo with [outsideFill].
 class CropEdit {
   CropEdit({required List<NormPoint> quad, this.output})
     : quad = List.unmodifiable(quad);
+
+  /// How far past the photo's edges a corner may go, as a fraction of the
+  /// photo's width or height.
+  static const maxOutside = 0.5;
+
+  /// The gray that fills a render where the crop is outside the photo.
+  static const outsideFill = 0x80;
 
   final List<NormPoint> quad;
 
@@ -104,8 +115,13 @@ class CropEdit {
       if (!p.x.isFinite || !p.y.isFinite) {
         throw ArgumentError.value(p, 'quad', 'Corners must be finite');
       }
-      if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) {
-        throw ArgumentError.value(p, 'quad', 'Corners must be within 0–1');
+      const lo = -maxOutside, hi = 1 + maxOutside;
+      if (p.x < lo || p.x > hi || p.y < lo || p.y > hi) {
+        throw ArgumentError.value(
+          p,
+          'quad',
+          'Corners must be within $lo–$hi',
+        );
       }
     }
     // With y pointing down, TL → TR → BR → BL turns the same way at every

@@ -85,13 +85,10 @@ bool _isFullImage(List<ReviewCorner> corners) {
   return true;
 }
 
-/// Whether [corners] form a quad the edits accept: inside the photo,
-/// ordered clockwise, convex, not degenerate. Drags that would break this
-/// are refused.
+/// Whether [corners] form a quad the edits accept: within
+/// [CropEdit.maxOutside] of the photo, ordered clockwise, convex, not
+/// degenerate. Drags that would break this are refused.
 bool isValidReviewQuad(List<ReviewCorner> corners) {
-  for (final c in corners) {
-    if (c.x < 0 || c.x > 1 || c.y < 0 || c.y > 1) return false;
-  }
   try {
     CropEdit(quad: [for (final c in corners) NormPoint(c.x, c.y)]).validate();
     return true;

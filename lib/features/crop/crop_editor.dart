@@ -132,25 +132,34 @@ class CropEditor extends ChangeNotifier {
   // --- Straighten and turn ---
 
   CropRect? _beforeStraighten;
+  bool? _straightenInside;
 
-  void startStraighten() => _beforeStraighten = _rect;
+  void startStraighten() {
+    _beforeStraighten = _rect;
+    _straightenInside = _frame.contains(_rect);
+  }
 
-  /// Straightens to [angle] radians (clamped to ±45°). The crop shrinks
-  /// about its centre to stay inside the tilted photo; within one slider
-  /// gesture it grows back when the angle returns.
+  /// Straightens to [angle] radians (clamped to ±45°). A crop inside the
+  /// photo shrinks about its centre to stay inside the tilted photo; within
+  /// one slider gesture it grows back when the angle returns. A crop that
+  /// already reaches past the photo's edges only stays within the limit.
   void setAngle(double angle) {
+    final inside = _straightenInside ?? _frame.contains(_rect);
     final a = angle.clamp(-CropFrame.maxAngle, CropFrame.maxAngle);
     _frame = _frame.copyWith(angle: a);
-    _rect = _frame.fit(_beforeStraighten ?? _rect);
+    _rect = _frame.fit(_beforeStraighten ?? _rect, outside: !inside);
     notifyListeners();
   }
 
-  void endStraighten() => _beforeStraighten = null;
+  void endStraighten() {
+    _beforeStraighten = null;
+    _straightenInside = null;
+  }
 
   /// Turns the photo (and the crop with it) a quarter turn clockwise.
   void rotate90() {
     _frame = _frame.copyWith(quarterTurns: (_frame.quarterTurns + 1) % 4);
-    _rect = _frame.fit(_rect.turnClockwise());
+    _rect = _frame.fit(_rect.turnClockwise(), outside: true);
     _aspect = _aspect?.flipped;
     notifyListeners();
   }
@@ -176,7 +185,8 @@ class CropEditor extends ChangeNotifier {
   }
 
   /// Applies a drag of ([dx], [dy]) display pixels since [startDrag]. The
-  /// crop never gets smaller than [minSize] and stops at the photo's edges.
+  /// crop never gets smaller than [minSize]; it may go past the photo's
+  /// edges, up to [CropEdit.maxOutside] of its size, and stops there.
   void updateDrag(double dx, double dy, {required double minSize}) {
     final handle = _handle, start = _dragStart;
     if (handle == null || start == null) return;
@@ -192,14 +202,16 @@ class CropEditor extends ChangeNotifier {
       final x = _frame.toward(
         cur,
         CropRect(candidate.left, cur.top, candidate.right, cur.bottom),
+        outside: true,
       );
       _rect = _frame.toward(
         x,
         CropRect(x.left, candidate.top, x.right, candidate.bottom),
+        outside: true,
       );
     } else {
       // Locked: width and height are tied, so one step.
-      _rect = _frame.toward(_rect, candidate);
+      _rect = _frame.toward(_rect, candidate, outside: true);
     }
     notifyListeners();
   }

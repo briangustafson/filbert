@@ -86,10 +86,19 @@ void main() {
       ]),
       isFalse,
     );
-    // Outside the photo.
+    // Past the photo's edges: up to half its size.
     expect(
       isValidReviewQuad(const [
-        (x: -0.1, y: 0.1),
+        (x: -0.5, y: 0.1),
+        (x: 0.9, y: -0.3),
+        (x: 1.5, y: 0.9),
+        (x: 0.1, y: 1.4),
+      ]),
+      isTrue,
+    );
+    expect(
+      isValidReviewQuad(const [
+        (x: -0.6, y: 0.1),
         (x: 0.9, y: 0.1),
         (x: 0.9, y: 0.9),
         (x: 0.1, y: 0.9),

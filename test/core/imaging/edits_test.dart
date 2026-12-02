@@ -154,17 +154,25 @@ void main() {
       });
     });
 
-    test('corners must be within 0–1', () {
+    test('corners may go up to half the photo past its edges', () {
+      final outside = Edits.fromJson(
+        withQuad([
+          [-0.5, -0.2],
+          [1.5, 0.1],
+          ..._square.sublist(2),
+        ]),
+      );
+      expect(outside.crop!.quad.first, const NormPoint(-0.5, -0.2));
       expectInvalid(
         withQuad([
-          [-0.01, 0.1],
+          [-0.51, 0.1],
           ..._square.sublist(1),
         ]),
       );
       expectInvalid(
         withQuad([
           ..._square.sublist(0, 2),
-          [1.01, 0.9],
+          [1.51, 0.9],
           _square[3],
         ]),
       );

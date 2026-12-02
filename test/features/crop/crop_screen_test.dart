@@ -50,6 +50,10 @@ void main() {
       tester.getTopLeft(find.byType(CropCanvas));
   Rect crop(WidgetTester tester) => overlay(tester).crop.shift(origin(tester));
 
+  /// The photo on screen.
+  Rect frame(WidgetTester tester) =>
+      overlay(tester).frame.shift(origin(tester));
+
   Future<void> drag(WidgetTester tester, Offset from, Offset by) async {
     await tester.dragFrom(from, by);
     await tester.pumpAndSettle();
@@ -114,19 +118,39 @@ void main() {
       );
     });
 
-    testWidgets('dragging inside moves the crop; it stops at the edge', (
-      tester,
-    ) async {
+    testWidgets('dragging inside moves the crop past the photo, up to the '
+        'limit; the view follows', (tester) async {
       await openCrop(tester);
       final full = crop(tester);
       await drag(tester, full.bottomRight, const Offset(-150, -150));
       final small = crop(tester);
+      // As a fraction of the photo, which the view may rescale.
+      Size relative() => Size(
+        crop(tester).width / frame(tester).width,
+        crop(tester).height / frame(tester).height,
+      );
+      final size = relative();
+      expect(frame(tester).contains(small.center), isTrue);
 
-      await drag(tester, small.center, const Offset(400, 400));
-      expect(crop(tester).width, closeTo(small.width, 1e-6));
-      expect(crop(tester).height, closeTo(small.height, 1e-6));
-      expect(crop(tester).bottomRight.dx, closeTo(full.right, 0.5));
-      expect(crop(tester).bottomRight.dy, closeTo(full.bottom, 0.5));
+      await drag(tester, small.center, const Offset(2000, 2000));
+      expect(relative().width, closeTo(size.width, 1e-6));
+      expect(relative().height, closeTo(size.height, 1e-6));
+      // At the limit: half the photo past its right and bottom edges.
+      final f = frame(tester), c = crop(tester);
+      expect(c.right, closeTo(f.right + f.width / 2, 0.5));
+      expect(c.bottom, closeTo(f.bottom + f.height / 2, 0.5));
+      // The view followed: the whole crop is on screen.
+      final canvas = tester.getRect(find.byType(CropCanvas));
+      expect(canvas.contains(c.bottomRight - const Offset(1, 1)), isTrue);
+    });
+
+    testWidgets('a crop past the edges is applied past 0–1', (tester) async {
+      await openCrop(tester);
+      await drag(tester, crop(tester).centerRight, const Offset(40, 0));
+      await tapText(tester, 'Apply');
+      final quad = stored().edits.crop!.quad;
+      expect(quad[1].x, greaterThan(1));
+      expect(quad[0].x, closeTo(0, 1e-9));
     });
   });
 

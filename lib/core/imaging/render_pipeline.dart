@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:canvas_detect/safe_cv.dart' as safe_cv;
 import 'package:dartcv4/dartcv.dart' as cv;
 
+import 'edits.dart';
 import 'render_geometry.dart';
 
 /// The OpenCV half of rendering (m1-design §5.1): warp the decoded original
@@ -36,6 +37,7 @@ cv.Mat warpForPlan(cv.Mat source, RenderPlan plan) {
       // edge pixels there instead of blending in black.
       borderMode: cv.BORDER_REPLICATE,
     );
+    if (plan.reachesOutside) _fillOutside(warped, source, homography, plan);
     final rotateCode = switch (plan.quarterTurns) {
       0 => null,
       1 => cv.ROTATE_90_CLOCKWISE,
@@ -51,6 +53,35 @@ cv.Mat warpForPlan(cv.Mat source, RenderPlan plan) {
     homography.dispose();
     src.dispose();
     dst.dispose();
+  }
+}
+
+/// Paints [CropEdit.outsideFill] gray over the part of [warped] that lies
+/// outside the photo: where a warp of an all-zero mask, with 255 beyond its
+/// edges, comes out 255. Nearest-neighbour, so edge pixels stay the photo's.
+void _fillOutside(
+  cv.Mat warped,
+  cv.Mat source,
+  cv.Mat homography,
+  RenderPlan plan,
+) {
+  final mask = cv.Mat.zeros(source.rows, source.cols, cv.MatType.CV_8UC1);
+  final outside = safe_cv.warpPerspective(
+    mask,
+    homography,
+    (plan.warpWidth, plan.warpHeight),
+    flags: cv.INTER_NEAREST,
+    borderMode: cv.BORDER_CONSTANT,
+    borderValue: cv.Scalar.all(255),
+  );
+  try {
+    warped.setTo(
+      cv.Scalar.all(CropEdit.outsideFill.toDouble()),
+      mask: outside,
+    );
+  } finally {
+    mask.dispose();
+    outside.dispose();
   }
 }
 
