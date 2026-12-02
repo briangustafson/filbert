@@ -16,10 +16,11 @@ Nothing to set up. For the manual checks in T5 and T6: the Claude and ChatGPT ap
   - Depends on: —
   - *Result:* `lib/features/ai/domain/`: `Prompt` (built-in flag, `comparesWithReference`), the six `builtInPrompts` with `builtin:` ids, `AiPromptComposer.compose` (size line from `sizeLabel`; notes trimmed and quoted, line breaks kept), `AiRequest`, and `AiProvider` with `targets` and `AiTarget` (share, Claude, ChatGPT). No provider yet: the sheet (T4) adds one with a fake, T5 the real one. 12 new tests; 793 pass.
 
-- [ ] **T2 — Own prompts: schema 4**
+- [x] **T2 — Own prompts: schema 4**
   - Drift schema 4 with `prompts` (§4.3); migration and migration test v3 → v4; `PromptRepository` and its provider.
   - *Done when:* repository tests on an in-memory database; the app upgrades on the emulator.
   - Depends on: —
+  - *Result:* `prompts` table (`title`, `body`: `text` is Drift's builder) and schema 4, with `drift_schema_v4.json` and a v3 → v4 data test. `DriftPromptRepository` and `promptRepositoryProvider` in `lib/features/ai/data/`: by title ignoring case, trimmed, blanks refused, tombstone delete, no restore. Not yet a sync trigger (T3). 805 tests pass. Checked: the emulator's schema-3 database upgraded to 4 with its project kept.
 
 - [ ] **T3 — Sync own prompts**
   - The `prompt` record kind in `packages/sync_engine` (`RecordCodec`, file names, newest-wins rule, proposal 4); `DriftLocalStore` reads and writes `prompts` (§4.4).
