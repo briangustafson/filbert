@@ -35,8 +35,8 @@ abstract interface class FileStore {
   /// Display renders: `<imageId>-<editsHash>.jpg`.
   Directory get previewsDir;
 
-  /// Exports with aids (m2-design §5.4): one-off files, kept only while
-  /// the app runs.
+  /// Exports with aids (m2-design §5.4) and Ask AI hand-offs (m4-design
+  /// §5.1): one-off files, kept only while the app runs.
   Directory get exportsDir;
 
   /// Deletes every export; called at launch.
