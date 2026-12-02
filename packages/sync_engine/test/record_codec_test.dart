@@ -51,6 +51,10 @@ final samples = {
       'values': {'bands': 5},
     },
   }),
+  RecordKind.prompt: record(RecordKind.prompt, {
+    'title': 'Check edges',
+    'text': 'Where are my edges too hard?\nAnd too soft?',
+  }),
 };
 
 void main() {
@@ -213,6 +217,9 @@ void main() {
       kind: RecordKind.project,
       id: '0193-a-b',
     ));
+    final prompt = samples[RecordKind.prompt]!.key;
+    expect(recordFileName(prompt), 'prompt-0193-prompt.json');
+    expect(recordKeyOfFile(recordFileName(prompt)), prompt);
     expect(recordKeyOfFile('blob-0193.jpg'), isNull);
     expect(recordKeyOfFile('manifest.json'), isNull);
     expect(blobFileName('b1', 'image/heic'), 'blob-b1.heic');

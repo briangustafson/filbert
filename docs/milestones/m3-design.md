@@ -143,7 +143,7 @@ One row per synced record that has been pushed or pulled.
 
 | Column | Type | Notes |
 |---|---|---|
-| `kind` | TEXT | `project` · `image` · `viewPrefs` (the record format's `kind`, §5) |
+| `kind` | TEXT | `project` · `image` · `viewPrefs` · `prompt` (the record format's `kind`, §5; `prompt` from M4) |
 | `record_id` | TEXT | Primary key with `kind` |
 | `drive_file_id` | TEXT | |
 | `remote_version` | INTEGER | Drive's file `version` when last pushed or pulled |
@@ -205,7 +205,7 @@ As built in T5 (`packages/sync_engine`, `RecordCodec`):
 - A record is one `SyncRecord`: the common columns typed, the kind's own fields as JSON values, pinned down by `RecordCodec.fieldsOf` (names, types, which may be null). The engine reads only `projectId`, `blobId`, `mimeType`, `name` and `nameIsDefault`.
 - Project fields: `name`, `nameIsDefault`, `size`, `startNotes`, `referenceImageId`. `size` mirrors the app's `ProjectSize`: `{"kind": "none"}`, `{"kind": "ratio", "w": 4, "h": 5}` or `{"kind": "physical", "width": 16, "height": 20, "unit": "in"}`, not the table's flat columns.
 - Image fields: `projectId`, `blobId`, `mimeType`, `width`, `height`, `source`, `capturedAt`, `edits`, `derivedFrom`. View prefs: `projectId`, `prefs`.
-- The JSON `kind` is `project`, `image` or `viewPrefs`; file names use `project-`, `image-`, `viewprefs-` (§6.2).
+- The JSON `kind` is `project`, `image` or `viewPrefs`; file names use `project-`, `image-`, `viewprefs-` (§6.2). M4 adds `prompt` / `prompt-` (m4-design §4.4).
 
 Added in T10: a pushed record also carries `updatedByDeviceName`, the pushing device's name (§2 proposal 5), for the conflict cards (§7.2). It is display only: not part of `SyncRecord`, not stored locally, and left out of both hashes, so it never makes a change. Records pushed before T10 have none and show as "another device" until they are pushed again.
 

@@ -16,6 +16,10 @@ abstract final class AppMetaKeys {
   /// The account's email, for display only.
   static const syncAccount = 'sync_account';
   static const changesPageToken = 'changes_page_token';
+
+  /// The record kinds the pass that saved [changesPageToken] knew, comma
+  /// separated (m4-design §4.4).
+  static const changesPageTokenKinds = 'changes_page_token_kinds';
   static const lastSyncAt = 'last_sync_at';
 
   /// The last Drive purge (m3-design §6.5).

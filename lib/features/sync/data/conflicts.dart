@@ -159,7 +159,8 @@ class DriftConflictRepository implements ConflictRepository {
 
   Future<SyncConflictView?> _view(SyncConflictRow row) async {
     final kind = RecordKind.fromWire(row.kind);
-    if (kind == null || kind == RecordKind.viewPrefs) return null;
+    // View prefs and prompts settle by themselves (newest wins).
+    if (kind == null || kind.newestWins) return null;
     final key = (kind: kind, id: row.recordId);
     final here = await _local.record(key);
     final decoded = _codec.decode(row.remoteJson);
@@ -185,7 +186,7 @@ class DriftConflictRepository implements ConflictRepository {
           here: image,
           there: image.withEdits(Edits.fromJson(there.fields['edits'])),
         );
-      case RecordKind.viewPrefs:
+      case RecordKind.viewPrefs || RecordKind.prompt:
         return null;
     }
     return SyncConflictView(

@@ -139,7 +139,8 @@ class SyncStates extends Table {
   @override
   String get tableName => 'sync_state';
 
-  /// `project` · `image` · `viewPrefs` (the record format's `kind`).
+  /// `project` · `image` · `viewPrefs` · `prompt` (the record format's
+  /// `kind`).
   TextColumn get kind => text()();
   TextColumn get recordId => text()();
   TextColumn get driveFileId => text()();

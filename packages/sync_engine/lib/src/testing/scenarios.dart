@@ -494,4 +494,103 @@ final Map<String, Scenario> engineScenarios = {
     expect((await b.get(p.key))!.fields['referenceImageId'], img.id);
     expect(await b.get(img.key), isNotNull);
   },
+
+  // ----------------------------------------------------- own prompts
+  'a prompt made on A appears on B': (sim) async {
+    final a = sim.device('A'), b = sim.device('B');
+    final prompt = await a.newPrompt(title: 'Edges');
+    await a.sync();
+    final report = await b.sync();
+    expect(report.pulled, 1);
+    expect(report.held, 0, reason: 'a prompt has no project to wait for');
+    expect((await b.get(prompt.key))!.fields['title'], 'Edges');
+    await sim.expectConverged([a, b]);
+  },
+
+  'a prompt edited on both: the newer wins, no conflict': (sim) async {
+    final a = sim.device('A'), b = sim.device('B');
+    final prompt = await a.newPrompt();
+    await a.sync();
+    await b.sync();
+    await a.edit(prompt.key, {'text': 'From A'});
+    await b.edit(prompt.key, {'text': 'From B'}); // newer
+    await b.sync();
+    await a.sync();
+    await b.sync();
+    expect(await a.conflicts(), isEmpty);
+    expect(await b.conflicts(), isEmpty);
+    expect((await a.get(prompt.key))!.fields['text'], 'From B');
+    await sim.expectConverged([a, b]);
+  },
+
+  'a prompt edited on both: the newer wins when it syncs first': (sim) async {
+    final a = sim.device('A'), b = sim.device('B');
+    final prompt = await a.newPrompt();
+    await a.sync();
+    await b.sync();
+    await a.edit(prompt.key, {'text': 'From A'});
+    await b.edit(prompt.key, {'text': 'From B'}); // newer
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    expect(await a.conflicts(), isEmpty);
+    expect(await b.conflicts(), isEmpty);
+    expect((await a.get(prompt.key))!.fields['text'], 'From B');
+    await sim.expectConverged([a, b]);
+  },
+
+  'a prompt deleted on A, edited later on B: it stays deleted': (sim) async {
+    final a = sim.device('A'), b = sim.device('B');
+    final prompt = await a.newPrompt();
+    await a.sync();
+    await b.sync();
+    await a.delete(prompt.key);
+    await b.edit(prompt.key, {'text': 'Edited after'}); // newer
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    expect(await b.conflicts(), isEmpty);
+    expect((await b.get(prompt.key))!.isDeleted, isTrue);
+    await sim.expectConverged([a, b]);
+  },
+
+  'a prompt edited on B, deleted earlier on A that syncs last: deleted':
+      (sim) async {
+        final a = sim.device('A'), b = sim.device('B');
+        final prompt = await a.newPrompt();
+        await a.sync();
+        await b.sync();
+        await a.delete(prompt.key);
+        await b.edit(prompt.key, {'text': 'Edited after'}); // newer
+        await b.sync();
+        await a.sync();
+        await b.sync();
+        expect(await a.conflicts(), isEmpty);
+        expect((await a.get(prompt.key))!.isDeleted, isTrue);
+        expect((await b.get(prompt.key))!.isDeleted, isTrue);
+        await sim.expectConverged([a, b]);
+      },
+
+  'after updating to a build that knows prompts, older ones are found':
+      (sim) async {
+        final a = sim.device('A'), b = sim.device('B');
+        await a.newProject();
+        await a.sync();
+        await b.sync();
+        final prompt = await a.newPrompt();
+        await a.sync();
+        // B's last pass was an older build's: it moved past the prompt's
+        // file without knowing the kind.
+        final changes = await sim.remote.changes(await b.data.pageToken());
+        await b.data.apply(
+          LocalBatch()
+            ..pageToken = changes.nextPageToken
+            ..pageTokenKinds = {'project', 'image', 'viewPrefs'},
+        );
+        final report = await b.sync();
+        expect(report.pulled, 1, reason: 'only the prompt is read');
+        expect(await b.get(prompt.key), isNotNull);
+        expect(await b.data.pageTokenKinds(), contains('prompt'));
+        await sim.expectConverged([a, b]);
+      },
 };

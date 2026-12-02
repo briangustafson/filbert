@@ -17,6 +17,7 @@ import 'package:filbert/features/photos/data/image_repository.dart';
 import 'package:filbert/features/photos/domain/project_image.dart';
 import 'package:filbert/features/projects/data/project_repository.dart';
 import 'package:filbert/features/projects/domain/project.dart';
+import 'package:filbert/features/ai/data/prompt_repository.dart';
 import 'package:filbert/features/sync/data/drift_local_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sync_engine/sync_engine.dart';
@@ -135,6 +136,16 @@ void main() {
         },
       );
 
+  SyncRecord prompt({int? deletedAt}) => SyncRecord(
+    kind: RecordKind.prompt,
+    id: 'pr1',
+    createdAt: 1,
+    updatedAt: 2,
+    updatedByDeviceId: 'd',
+    deletedAt: deletedAt,
+    fields: {'title': 'Edges', 'text': 'Where are my edges\ntoo hard?'},
+  );
+
   group('the record format', () {
     for (final (what, record) in [
       ('a project without a size', project()),
@@ -165,6 +176,8 @@ void main() {
         ),
       ),
       ('view prefs', prefs('v1')),
+      ('an own prompt', prompt()),
+      ('a deleted prompt', prompt(deletedAt: 9)),
     ]) {
       test('$what round-trips with the same hash', () async {
         final store = newDevice();
@@ -210,6 +223,25 @@ void main() {
         hash,
         reason: '16.0 and 16 hash the same (no endless re-push)',
       );
+    });
+
+    test('a prompt saved in the app reads as a prompt record', () async {
+      final store = newDevice();
+      final clock = FakeClock(DateTime.utc(2026, 12, 2));
+      final prompts = DriftPromptRepository(
+        db: store.db,
+        clock: clock,
+        ids: UuidV7IdGenerator(clock),
+        device: const StoredDeviceInfo(deviceId: 'device-a'),
+      );
+      final saved = await prompts.create(title: 'Edges', text: 'Too hard?');
+      final record = (await store.record((
+        kind: RecordKind.prompt,
+        id: saved.id,
+      )))!;
+      expect(record.fields, {'title': 'Edges', 'text': 'Too hard?'});
+      expect(record.updatedByDeviceId, 'device-a');
+      expect((await store.records()).map((r) => r.key), [record.key]);
     });
 
     test(
@@ -321,6 +353,11 @@ void main() {
       expect(await store.blobs(), {'b1': blob});
       expect((await store.conflicts())[key]!.remoteVersion, 4);
       expect(await store.pageToken(), 'token-1');
+      expect(await store.pageTokenKinds(), isEmpty, reason: 'none saved');
+      await store.apply(
+        LocalBatch()..pageTokenKinds = {'project', 'prompt', 'image'},
+      );
+      expect(await store.pageTokenKinds(), {'project', 'prompt', 'image'});
 
       await store.apply(LocalBatch()..resolvedConflicts.add(key));
       expect(await store.conflicts(), isEmpty);

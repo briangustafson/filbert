@@ -86,14 +86,19 @@ BlobDownloader blobDownloader(Ref ref) {
 @Riverpod(keepAlive: true)
 Stream<bool> downloading(Ref ref) => ref.watch(blobDownloaderProvider).active;
 
-/// Fires on every write to synced records: projects, images, view prefs
-/// (m3-design §6.6, the debounced trigger). A pass's own writes fire too;
+/// Fires on every write to synced records: projects, images, view prefs,
+/// own prompts (m3-design §6.6, the debounced trigger). A pass's own writes fire too;
 /// the controller ignores those.
 @Riverpod(keepAlive: true)
 Raw<Stream<void>> localChanges(Ref ref) {
   final db = ref.watch(databaseProvider);
   return db.tableUpdates(
-    TableUpdateQuery.onAllTables([db.projects, db.images, db.viewPrefs]),
+    TableUpdateQuery.onAllTables([
+      db.projects,
+      db.images,
+      db.viewPrefs,
+      db.prompts,
+    ]),
   );
 }
 

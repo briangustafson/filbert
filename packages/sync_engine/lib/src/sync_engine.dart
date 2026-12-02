@@ -90,7 +90,7 @@ class SyncEngine {
   // ---------------------------------------------------------------- pull
 
   Future<void> _pull(SyncReport report) async {
-    final changes = await remote.changes(await local.pageToken());
+    final changes = await remote.changes(await _pageToken());
     final ctx = await _Context.load(local);
 
     final changedByKey = <RecordKey, List<RemoteFile>>{};
@@ -133,8 +133,23 @@ class SyncEngine {
       _reconcile(p, ctx, batch, report);
     }
     _renumberDefaultNames(ctx, batch, report);
-    batch.pageToken = changes.nextPageToken;
+    batch
+      ..pageToken = changes.nextPageToken
+      ..pageTokenKinds = _kinds;
     await local.apply(batch);
+  }
+
+  static final _kinds = {for (final kind in RecordKind.values) kind.wire};
+
+  /// The saved page token, or null for a full listing when this build knows
+  /// a record kind the pass that saved it didn't: that pass skipped those
+  /// files and won't see them again (m4-design §4.4). Files already synced
+  /// aren't read again.
+  Future<String?> _pageToken() async {
+    final token = await local.pageToken();
+    if (token == null) return null;
+    final known = await local.pageTokenKinds();
+    return known.containsAll(_kinds) ? token : null;
   }
 
   /// Decides what a pulled version means here (the table in m3-design
@@ -179,7 +194,7 @@ class SyncEngine {
     }
 
     // An image or view prefs waits for its project.
-    if (key.kind != RecordKind.project &&
+    if (key.kind.hasProject &&
         ctx.records[(kind: RecordKind.project, id: remoteRecord.projectId!)] ==
             null) {
       setState(
@@ -237,9 +252,9 @@ class SyncEngine {
         codec.contentHash(remoteRecord)) {
       // The same change made on both.
       _applyRemote(p, remoteRecord, ctx, batch, report);
-    } else if (key.kind == RecordKind.viewPrefs) {
-      // Newer wins, no prompt (proposal 4).
-      if (_newer(remoteRecord, localRecord)) {
+    } else if (key.kind.newestWins) {
+      // Newer wins, no conflict card (proposal 4).
+      if (_remoteWins(remoteRecord, localRecord)) {
         _applyRemote(p, remoteRecord, ctx, batch, report);
       } else {
         // Ours is pushed over it.
@@ -317,6 +332,16 @@ class SyncEngine {
       ctx.blobs[blobId] = blob;
       batch.blobs.add(blob);
     }
+  }
+
+  /// Settles view prefs or a prompt edited on both devices: the newer one,
+  /// except that a deleted prompt stays deleted (m4-design proposal 4).
+  static bool _remoteWins(SyncRecord remote, SyncRecord local) {
+    if (remote.kind == RecordKind.prompt &&
+        remote.isDeleted != local.isDeleted) {
+      return remote.isDeleted;
+    }
+    return _newer(remote, local);
   }
 
   /// [a] is newer than [b]: later `updatedAt`, ties broken by id, so every
