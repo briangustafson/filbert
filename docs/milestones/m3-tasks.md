@@ -123,6 +123,7 @@ Done between T9 and T10, in one PR:
 Done after T13, before M4, each its own PR:
 - **macOS build on PRs only**, not on main (m3-design proposal 8).
 - **No snackbars** (engineering guidelines, Code): deleting a photo asks first and nothing offers Undo; confirmations are gone (Save as new image shows the new photo, Show in Finder is gone); failures and notices are a dialog with OK.
+- **Crop past the photo's edges**, up to half its size, in both modes; renders fill the outside with mid-gray (m1-design §3.7, §4.2).
 
 ## Notes and later ideas
 

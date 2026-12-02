@@ -151,6 +151,24 @@ void main() {
     _expectGolden(out, 'axis_aligned_crop');
   });
 
+  test('a crop past the edges: gray where the photo is not', () {
+    // Half the photo beyond the right and bottom edges.
+    final out = render(_crop([(0, 0), (1.5, 0), (1.5, 1.5), (0, 1.5)]));
+    expect((out.cols, out.rows), (600, 450));
+    const g = CropEdit.outsideFill;
+    List<int> at(int x, int y) => [
+      for (final v in out.atPixel(y, x)) v.toInt(),
+    ];
+    for (final (x, y) in [(400, 12), (599, 12), (12, 300), (599, 449)]) {
+      expect(at(x, y), [g, g, g], reason: '($x, $y) is outside');
+    }
+    // The photo's own pixels, up to its last column and row.
+    expect(at(385, 12), _greenBgr);
+    expect(at(399, 12), isNot([g, g, g]));
+    expect(at(12, 299), isNot([g, g, g]));
+    _expectGolden(out, 'crop_past_edges');
+  });
+
   test('straightened crop (rotated rectangle)', () {
     // A 200×150 rectangle around the centre, rotated 10° clockwise.
     const angle = 10 * math.pi / 180;

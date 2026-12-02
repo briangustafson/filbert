@@ -32,6 +32,7 @@ import 'corners_canvas.dart';
 import 'crop_editor.dart';
 import 'crop_modes.dart';
 import 'crop_overlay.dart';
+import 'crop_view.dart';
 
 /// Crop (m1-design §3.7): the full original photo with a crop over it, in
 /// one of two modes. **Rectangle**: an upright crop with an aspect lock,
@@ -614,15 +615,16 @@ class _CornersRow extends StatelessWidget {
   );
 }
 
-/// The photo (straightened and turned) with the crop over it. Converts
-/// screen drags into display-space pixels for the [CropEditor].
+/// The photo (straightened and turned) with the crop over it, in a
+/// [CropView] that leaves room to drag the crop past the photo's edges.
+/// Converts screen drags into display-space pixels for the [CropEditor].
 class CropCanvas extends StatefulWidget {
   const CropCanvas({super.key, required this.editor, required this.photo});
 
   final CropEditor editor;
   final File photo;
 
-  /// Room around the photo so edge handles can be grabbed; the same as
+  /// Room around the view so edge handles can be grabbed; the same as
   /// [CornersCanvas.margin], so the photo stays put when switching modes.
   static const margin = CornersCanvas.margin;
 
@@ -640,57 +642,76 @@ class CropCanvas extends StatefulWidget {
 class _CropCanvasState extends State<CropCanvas> {
   Offset _dragStart = Offset.zero;
 
+  /// The view held while dragging.
+  Rect? _held;
+
   @override
   Widget build(BuildContext context) {
     final editor = widget.editor;
     final frame = editor.frame;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const m = CropCanvas.margin;
-        final k = math.min(
-          (constraints.maxWidth - 2 * m) / frame.displayWidth,
-          (constraints.maxHeight - 2 * m) / frame.displayHeight,
-        );
-        final frameRect = Rect.fromCenter(
-          center: constraints.biggest.center(Offset.zero),
-          width: frame.displayWidth * k,
-          height: frame.displayHeight * k,
-        );
-        Offset toScreen(CropPoint p) =>
-            frameRect.center + Offset(p.x * k, p.y * k);
-        final r = editor.rect;
-        final cropRect = Rect.fromPoints(
-          toScreen((x: r.left, y: r.top)),
-          toScreen((x: r.right, y: r.bottom)),
-        );
+    final dw = frame.displayWidth, dh = frame.displayHeight;
+    // Display space is centred on the photo; normalized is 0–1 across it.
+    Rect normalized(CropRect r) => Rect.fromLTRB(
+      r.left / dw + 0.5,
+      r.top / dh + 0.5,
+      r.right / dw + 0.5,
+      r.bottom / dh + 0.5,
+    );
+    if (editor.activeHandle == null) _held = null;
+    return TweenAnimationBuilder<Rect?>(
+      tween: RectTween(end: _held ?? CropView.region(normalized(editor.rect))),
+      duration: CropView.follow,
+      curve: Curves.easeOut,
+      builder: (context, region, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          final layout = CropLayout(
+            size: constraints.biggest,
+            margin: CropCanvas.margin,
+            photoWidth: dw,
+            photoHeight: dh,
+            region: region!,
+          );
+          final k = layout.scale;
+          Offset toScreen(CropPoint p) =>
+              layout.toScreen(p.x / dw + 0.5, p.y / dh + 0.5);
+          final r = editor.rect;
+          final cropRect = Rect.fromPoints(
+            toScreen((x: r.left, y: r.top)),
+            toScreen((x: r.right, y: r.bottom)),
+          );
 
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // Hit-test and measure from where the finger went down, not from
-          // where the drag was recognised, so the crop tracks the finger.
-          dragStartBehavior: DragStartBehavior.down,
-          onPanStart: (d) {
-            final handle = _hit(cropRect, d.localPosition);
-            if (handle == null) return;
-            _dragStart = d.localPosition;
-            editor.startDrag(handle);
-          },
-          onPanUpdate: (d) {
-            final delta = d.localPosition - _dragStart;
-            editor.updateDrag(
-              delta.dx / k,
-              delta.dy / k,
-              minSize: CropCanvas.minScreenSize / k,
-            );
-          },
-          onPanEnd: (_) => editor.endDrag(),
-          onPanCancel: editor.endDrag,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fromRect(
-                rect: frameRect,
-                child: ClipRect(
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            // Hit-test and measure from where the finger went down, not from
+            // where the drag was recognised, so the crop tracks the finger.
+            dragStartBehavior: DragStartBehavior.down,
+            onPanStart: (d) {
+              final handle = _hit(cropRect, d.localPosition);
+              if (handle == null) return;
+              _dragStart = d.localPosition;
+              _held = region;
+              editor.startDrag(handle);
+            },
+            onPanUpdate: (d) {
+              final delta = d.localPosition - _dragStart;
+              editor.updateDrag(
+                delta.dx / k,
+                delta.dy / k,
+                minSize: CropCanvas.minScreenSize / k,
+              );
+            },
+            onPanEnd: (_) => editor.endDrag(),
+            onPanCancel: editor.endDrag,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // What a render fills outside the photo.
+                Positioned.fromRect(
+                  rect: cropRect,
+                  child: const ColoredBox(color: CropView.outsideFill),
+                ),
+                Positioned.fromRect(
+                  rect: layout.photo,
                   child: Transform.rotate(
                     angle: frame.angle,
                     child: RotatedBox(
@@ -704,14 +725,17 @@ class _CropCanvasState extends State<CropCanvas> {
                     ),
                   ),
                 ),
-              ),
-              CustomPaint(
-                painter: CropOverlayPainter(crop: cropRect, frame: frameRect),
-              ),
-            ],
-          ),
-        );
-      },
+                CustomPaint(
+                  painter: CropOverlayPainter(
+                    crop: cropRect,
+                    frame: layout.photo,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 

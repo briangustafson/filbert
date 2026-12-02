@@ -6,7 +6,9 @@ import 'package:filbert/features/crop/crop_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  // A 4000×3000 photo; centred coordinates run −2000…2000, −1500…1500.
+  // A 4000×3000 photo; centred coordinates run −2000…2000, −1500…1500, and
+  // a crop may reach half the photo past each edge: −4000…4000,
+  // −3000…3000.
   CropEditor open({Edits edits = Edits.none, CropAspect? project}) =>
       CropEditor.forEdits(
         edits,
@@ -91,18 +93,30 @@ void main() {
       expect(e.rect.right, closeTo(2000, 1e-9));
     });
 
-    test('never outside the photo', () {
+    test('past the photo, up to half its size beyond each edge', () {
       final e = open();
       drag(e, CropHandle.bottomRight, -1000, -1000);
       drag(e, CropHandle.bottomRight, 5000, 5000);
-      expect(e.rect, near(const CropRect(-2000, -1500, 2000, 1500)));
+      expect(e.rect, near(const CropRect(-2000, -1500, 4000, 3000)));
+      drag(e, CropHandle.topLeft, -9000, -9000);
+      expect(e.rect, near(const CropRect(-4000, -3000, 4000, 3000)));
     });
 
-    test('moving stops at the edge without changing size', () {
+    test('moving stops at the limit without changing size', () {
       final e = open();
       drag(e, CropHandle.bottomRight, -2000, -1500); // 2000×1500
       drag(e, CropHandle.move, 9000, 9000);
-      expect(e.rect, near(const CropRect(0, 0, 2000, 1500)));
+      expect(e.rect, near(const CropRect(2000, 1500, 4000, 3000)));
+    });
+
+    test('a crop past the edges is stored past 0–1, and reopens', () {
+      final e = open();
+      drag(e, CropHandle.right, 1000, 0);
+      final quad = e.edits.crop!.quad;
+      expect(quad[1].x, closeTo(1.25, 1e-9));
+      expect(quad[0].x, closeTo(0, 1e-9));
+      final again = open(edits: e.edits);
+      expect(again.rect, near(const CropRect(-2000, -1500, 3000, 1500)));
     });
   });
 
@@ -125,7 +139,9 @@ void main() {
       final e = open(project: const CropAspect(4, 5));
       drag(e, CropHandle.bottomRight, 5000, 5000);
       expect(e.rect.width / e.rect.height, closeTo(0.8, 1e-9));
-      expect(e.frame.contains(e.rect), isTrue);
+      expect(e.frame.contains(e.rect), isFalse);
+      expect(e.frame.contains(e.rect, outside: true), isTrue);
+      expect(e.rect.bottom, closeTo(3000, 1e-3), reason: 'at the limit');
     });
   });
 
@@ -173,6 +189,23 @@ void main() {
         e.endStraighten();
       },
     );
+
+    test('a crop past the edges keeps its size when straightened', () {
+      final e = open();
+      drag(e, CropHandle.right, 1000, 0);
+      final before = e.rect;
+      e.startStraighten();
+      e.setAngle(10 * math.pi / 180);
+      e.endStraighten();
+      expect(e.rect, near(before));
+    });
+
+    test('Rotate 90° keeps a crop past the edges', () {
+      final e = open();
+      drag(e, CropHandle.right, 1000, 0); // −2000…3000 × −1500…1500
+      e.rotate90();
+      expect(e.rect, near(const CropRect(-1500, -2000, 1500, 3000)));
+    });
 
     test('the angle is limited to ±45°', () {
       final e = open();

@@ -24,7 +24,8 @@ List<ReviewCorner> cornersFromEdits(Edits edits) {
 
 /// Rectangle mode's starting point from corners: the smallest upright
 /// rectangle containing [corners] (displayed, turned by [quarterTurns]),
-/// grown to [aspect] if locked, then fitted inside the photo.
+/// grown to [aspect] if locked, then kept inside the photo, or within the
+/// limit past its edges if a corner is already outside.
 CropState rectangleAround(
   List<ReviewCorner> corners, {
   required int quarterTurns,
@@ -53,7 +54,12 @@ CropState rectangleAround(
         ? CropRect.centered(c.x, c.y, rect.height * aspect.ratio, rect.height)
         : CropRect.centered(c.x, c.y, rect.width, rect.width / aspect.ratio);
   }
-  return CropState(frame: frame, rect: frame.fit(rect), aspect: aspect);
+  final outside = corners.any((c) => c.x < 0 || c.x > 1 || c.y < 0 || c.y > 1);
+  return CropState(
+    frame: frame,
+    rect: frame.fit(rect, outside: outside),
+    aspect: aspect,
+  );
 }
 
 /// [corners] (displayed) after turning the photo a quarter turn clockwise:

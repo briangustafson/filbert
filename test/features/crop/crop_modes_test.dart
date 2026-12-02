@@ -45,6 +45,20 @@ void main() {
       expect(s.aspect, const CropAspect(2, 1));
     });
 
+    test('corners past the edges stay past them', () {
+      final s = rectangleAround(
+        const [(x: -0.25, y: 0), (x: 1, y: 0), (x: 1, y: 1), (x: -0.25, y: 1)],
+        quarterTurns: 0,
+        sourceWidth: 400,
+        sourceHeight: 300,
+        aspect: null,
+      );
+      expect(
+        s.rect.closeTo(const CropRect(-300, -150, 200, 150), 1e-9),
+        isTrue,
+      );
+    });
+
     test('turned photos measure in the displayed size', () {
       final s = rectangleAround(
         fullImageCorners,

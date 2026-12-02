@@ -81,6 +81,11 @@ class RenderPlan {
   /// Normalized corners in the original, TL, TR, BR, BL.
   final List<NormPoint> quad;
 
+  /// Whether the crop reaches past the photo's edges, so part of the
+  /// output is filled (m1-design §3.7).
+  bool get reachesOutside =>
+      quad.any((p) => p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1);
+
   /// Size of the final output, after quarter turns.
   (int, int) get outputSize =>
       quarterTurns.isOdd ? (warpHeight, warpWidth) : (warpWidth, warpHeight);

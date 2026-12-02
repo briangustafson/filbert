@@ -181,6 +181,29 @@ void main() {
       expect(after[0], before[0]);
     });
 
+    testWidgets('a corner goes past the photo, up to half its size; the '
+        'view follows', (tester) async {
+      await openReview(tester);
+      // Normalized to the photo, which the view may rescale.
+      Offset normalized(Offset p) {
+        final f = frame(tester);
+        return Offset((p.dx - f.left) / f.width, (p.dy - f.top) / f.height);
+      }
+
+      await tester.dragFrom(corners(tester)[1], const Offset(2000, -2000));
+      await tester.pumpAndSettle();
+      final tr = normalized(corners(tester)[1]);
+      expect(tr.dx, closeTo(1.5, 1e-6));
+      expect(tr.dy, closeTo(-0.5, 1e-6));
+      final canvas = tester.getRect(find.byType(CornersCanvas));
+      expect(canvas.contains(corners(tester)[1]), isTrue, reason: 'in view');
+
+      await tapText(tester, 'Apply');
+      final quad = images.byId(photo.id).edits.crop!.quad;
+      expect(quad[1].x, closeTo(1.5, 1e-6));
+      expect(quad[1].y, closeTo(-0.5, 1e-6));
+    });
+
     testWidgets('a drag that would cross the corners is refused', (
       tester,
     ) async {
