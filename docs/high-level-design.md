@@ -290,13 +290,13 @@ Web is still "app only": it is served as static files with no backend. Hosting c
 
 ### 8.3 Ask AI (M4) — hand-off mode
 
-1. User picks a built-in prompt or writes their own; optionally includes the reference photo (and project start notes) and selects viewing aids via the Include checklist.
+1. User picks a built-in prompt or writes their own; optionally includes the reference photo, the project start notes and its size. (No viewing aids: the photos go as they are, with their crop; m4-design §1.)
 2. Filbert renders the image(s) and composes the prompt text.
 3. Hand-off:
    - **Android / iOS**: share sheet with images + text, so the user picks the Claude or ChatGPT app (or any other).
    - **macOS / web**: share sheet / Web Share where available; otherwise fallback.
    - **Fallback (all platforms)**: the prompt text is always also copied to the clipboard (some share targets drop text), and on desktop/web the app offers to open `claude.ai` or `chatgpt.com` with the rendered images saved/copied for attaching.
-4. Since answers don't come back automatically, the project notes offer a quick **Paste AI response** action.
+4. Answers stay in the AI app. A **Paste AI response** action was planned here; it was dropped from M4 (m4-design §1) and is a later idea.
 
 **Future API-key mode**: `AiProvider` is an interface with a `HandoffAiProvider` implementation now. A later `ApiKeyAiProvider` (user-supplied Claude/OpenAI key stored in secure storage, called directly from the device — still no Filbert server) would return responses in-app and save them to the notebook. The prompt-building and image-selection code is shared by both.
 
@@ -378,10 +378,10 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 ### M4 — Ask AI (hand-off)
 
 - Built-in prompt library + custom prompts (synced).
-- Include reference / start notes / viewing aids options.
+- Include reference / start notes / size options (no viewing aids).
 - Hand-off via share sheet with clipboard and URL fallbacks per platform.
-- Paste AI response into notes.
 - `AiProvider` interface in place for future API-key mode.
+- Detailed design: [m4-design.md](milestones/m4-design.md). Paste AI response and viewing aids on sent photos were dropped (2026-12-02).
 
 ### M5 — Print setup
 
@@ -434,6 +434,7 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 | Exact Instagram intent behavior (feed vs. stories, multi-image) | M6 |
 | Web hosting and OAuth origin | M10 |
 | Future: bring-your-own-API-key AI mode | After M4 |
+| Future (from M4, m4-design §9): paste the AI's answer into the project; viewing aids on sent photos; several progress photos in one ask | Unscheduled |
 | Future: Merge projects action | Unscheduled |
 | Future (from M3, m3-design §14): periodic background sync on Android; the Photos Picker API on Android if the system picker's Google Photos support proves patchy; remember the Mac window size; a cellular-data setting for original downloads | Unscheduled |
 | Future: additional sync backends (Dropbox, iCloud, WebDAV) behind a `SyncBackend` interface | Unscheduled |
