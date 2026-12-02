@@ -4,6 +4,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/layout.dart';
+import '../../../app/messages.dart';
 import '../../../core/imaging/image_origin.dart';
 import '../data/photo_source.dart';
 
@@ -60,9 +61,7 @@ class _PhotoDropTargetState extends State<PhotoDropTarget> {
         if (item is! DropItemDirectory && isDroppableImage(item.path)) item,
     ];
     if (items.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text(PhotoDropTarget.notImages)));
+      await showMessage(rootNavigator(context), PhotoDropTarget.notImages);
       return;
     }
     // Finder files are outside the sandbox: reading them needs the

@@ -12,7 +12,7 @@ M1 delivers a local-only Android app in which a painter can create projects, add
 **In scope**
 
 - Flutter project skeleton, CI, Pub workspace with `packages/canvas_detect`.
-- Project list; create (instant, with defaults), rename, edit setup, delete with undo.
+- Project list; create (instant, with defaults), rename, edit setup, delete (after a confirm).
 - Project setup fields: name, size or aspect ratio, start notes — all optional and editable at any time.
 - Reference photo slot; add photos from the system camera or device photo picker; delete photos.
 - Full-screen photo screen with minimal chrome and an M1 menu.
@@ -40,7 +40,7 @@ Gridlines, grayscale, limited colors, compare, export/save-to-gallery, "Save as 
 | Theme | Material 3 with a neutral-gray palette (no saturated accents near images, to avoid skewing color/value perception); light and dark, follows system. |
 | Android minSdk | Flutter default (currently 24); photo picker via the AndroidX backport. |
 | Import | Original bytes stored unchanged; EXIF orientation applied on decode; thumbnails generated locally. |
-| Delete | Confirm dialog, then an **Undo** snackbar. Records are tombstoned; local files are purged 5 days after deletion (30 until 2026-11; shortened between M3 T9 and T10). |
+| Delete | Confirm dialog (an **Undo** snackbar until 2026-12; Filbert has no snackbars since). Records are tombstoned; local files are purged 5 days after deletion (30 until 2026-11; shortened between M3 T9 and T10). |
 | Photo menu | Crop/rotate, Undo, Redo, Revert to original, Set as reference, Delete (Auto-crop until M3, now **Find canvas** inside Crop). Later features are added when built, never shown disabled. |
 | Packages | `packages/canvas_detect` created in M1; `packages/sync_engine` deferred to M3. |
 
@@ -72,15 +72,15 @@ Routes use ids only, so they stay valid across renames and can be deep-linked la
 - Grid of project cards sorted by `updatedAt` (newest first). Card: thumbnail (latest photo, else the reference, else a placeholder), name, last-updated date.
 - **New project** (FAB): creates a project with defaults and opens the project screen.
 - **Take photo** (app-bar action): opens the system camera; on success creates a new project, adds the photo to its grid, and runs the add-photo flow (§3.6).
-- Long-press a card → Delete (confirm → snackbar with Undo).
+- Long-press a card → Delete (confirm).
 - Empty state explains the two actions in one line each.
 - Overflow menu → Settings.
 - Implementation notes (T4):
   - Card date is `MaterialLocalizations.formatShortDate` of `updatedAt` (e.g. "Nov 15, 2026"); no `intl` dependency.
-  - Long-press opens a small menu (currently just **Delete**) so later actions can join it; Delete → confirm dialog → tombstone → snackbar with **Undo** that disappears after 6 s.
+  - Long-press opens a small menu (currently just **Delete**) so later actions can join it; Delete → confirm dialog → tombstone.
   - The empty state has one line per action (**New project**, **Take photo**).
 - Implementation notes (T8):
-  - **Take photo** opens the camera first and creates the project only once there is a photo, so cancelling leaves no empty project. If the photo can't be imported, the new project is deleted again and a snackbar says so.
+  - **Take photo** opens the camera first and creates the project only once there is a photo, so cancelling leaves no empty project. If the photo can't be imported, the new project is deleted again and a message says so.
   - Covers come from one query (`ImageRepository.watchCovers`): per live project, the live reference photo if there is one, else the most recently taken live photo (by capture time, or when it was added if it has none). Changed between M3 T9 and T10; before, the newest added photo other than the reference was preferred.
 
 ### 3.3 Project screen
@@ -88,16 +88,16 @@ Routes use ids only, so they stay valid across renames and can be deep-linked la
 - **Header**: name (tap to edit inline); size/ratio chip (tap opens the size picker); start notes (collapsed preview, tap to expand/edit). Edits save automatically.
   - Name saves on Enter, on tapping outside, or on leaving the screen; a blank name restores the previous one.
   - Start notes save 600 ms after typing stops and immediately on tapping outside or leaving the screen. Each save bumps `updatedAt`, so the project moves to the top of the list.
-  - **Delete project** (overflow) uses the same confirm + Undo flow as the list, then returns to the list where the snackbar appears.
+  - **Delete project** (overflow) uses the same confirm as the list, then returns to the list.
   - A missing or deleted project shows "This project no longer exists" with a way back.
-- **Reference slot**: empty state with **Add reference** (Take photo / Choose from device). When filled: thumbnail; tap opens the photo screen; menu has Replace and Remove. Remove clears the pointer but keeps the image in the project (it moves to the photo grid). Replace keeps the old image in the grid. Deleting the reference image keeps the pointer, so Undo restores it as the reference; while it is deleted the slot shows as empty, and setting a new reference in the meantime wins (the restored image then goes to the grid).
+- **Reference slot**: empty state with **Add reference** (Take photo / Choose from device). When filled: thumbnail; tap opens the photo screen; menu has Replace and Remove. Remove clears the pointer but keeps the image in the project (it moves to the photo grid). Replace keeps the old image in the grid. Deleting the reference image keeps the pointer, so a restore (from sync) brings it back as the reference; while it is deleted the slot shows as empty, and setting a new reference in the meantime wins (the restored image then goes to the grid).
 - **Photos grid**: every live image except the current reference, newest first. Tap opens the photo screen.
 - **Add photo** (FAB): bottom sheet with Take photo / Choose from device (multi-select).
 - Overflow: Delete project.
 - Implementation notes (T8):
   - The reference tile has the edited view's proportions (up to 280 dp tall); a "⋮" button on it holds **Replace** and **Remove**. Replace opens the same sheet as Add reference; the reference is always a single photo (the picker opens in single mode).
   - Grid tiles are square and cropped to fill; the grid shows "No photos yet…" when empty.
-  - While importing, the Photos heading shows "Adding 2 of 5…" with a progress bar; photos are imported one at a time, so each tile appears as it lands. Failures are summed in one snackbar ("2 photos couldn't be added.").
+  - While importing, the Photos heading shows "Adding 2 of 5…" with a progress bar; photos are imported one at a time, so each tile appears as it lands. Failures are summed in one message ("2 photos couldn't be added.").
   - Thumbnails: one size everywhere, 512 px on the long edge (`standardThumbnailPx`), so each image has one cached thumbnail. A tile shows a small spinner while its thumbnail renders and a broken-image icon if rendering fails.
   - After each import, the photo's thumbnail is rendered in the background, then (once all thumbnails are queued) its preview. The renderer runs at most two renders at once (each holds a decoded photo), queueing the rest.
 
@@ -127,7 +127,7 @@ Routes use ids only, so they stay valid across renames and can be deep-linked la
   - Zoom: `InteractiveViewer` per page; swiping is off while zoomed. Double-tap toggles fit ↔ 100% of the full-resolution edited view (at least 2×), centred on the tap. Zooming past the preview's resolution requests a **detail** render (up to 4096 px, cached as `previews/<imageId>-<editsHash>-4096.jpg`) and swaps it in.
   - Press and hold shows the original (a preview rendered with no edits) with an "Original" label; for an unedited photo nothing changes.
   - Chrome (back, menu) hides after 3 s and with it Android's system bars (immersive mode); a tap toggles both. Android shows its own one-time "Viewing full screen" notice the first time. The background is always black.
-  - Menu so far: **Crop/rotate** (T11; Auto-crop was its own item until M3) · **Undo** · **Redo** · **Revert to original** (each only when it applies, T10) · **Set as reference** (hidden for the reference) · **Delete**. Undo, Redo and Revert show nothing, since the photo visibly changes and the menu's Undo (⌘Z on the Mac) takes back a Revert (the Revert snackbar with Undo was dropped in M3). Delete moves to the next photo (else the previous, else back to the project) and shows a snackbar with **Undo** for 6 s; a deleted reference returns as the reference.
+  - Menu so far: **Crop/rotate** (T11; Auto-crop was its own item until M3) · **Undo** · **Redo** · **Revert to original** (each only when it applies, T10) · **Set as reference** (hidden for the reference) · **Delete**. Undo, Redo and Revert show nothing, since the photo visibly changes and the menu's Undo (⌘Z on the Mac) takes back a Revert (the Revert snackbar with Undo was dropped in M3). Delete asks "Delete this photo?", then moves to the next photo (else the previous, else back to the project) and deletes it.
   - Smoothness on the emulator (profile mode, performance overlay): the UI thread averages < 1 ms per frame; raster time is dominated by the emulator's GPU (the plain project screen is slower than the photo screen), so frame pacing needs a real phone (T15).
 
 ### 3.6 Add-photo flow
@@ -140,13 +140,13 @@ Routes use ids only, so they stay valid across renames and can be deep-linked la
 Implementation notes (T8):
 
 - `PhotoImports` (a keep-alive Riverpod notifier in `features/photos/data/`) runs every add: camera, picker, import with progress, background renders, and start-up recovery. Its state is the imports in progress, by project.
-- **Photos taken while Android killed the app:** before the camera opens, the target (project + grid or reference, or "new project") is saved in `app_meta.pending_capture`, and cleared when the camera returns. On start-up, `retrieveLost()` photos are imported into that target (a new project if it is gone or none was saved), and a snackbar offers **Open**. Verified on the emulator by killing the app process while the camera was open.
+- **Photos taken while Android killed the app:** before the camera opens, the target (project + grid or reference, or "new project") is saved in `app_meta.pending_capture`, and cleared when the camera returns. On start-up, `retrieveLost()` photos are imported into that target (a new project if it is gone or none was saved), quietly; only failures are told. Verified on the emulator by killing the app process while the camera was open.
 - **Picker leftovers:** `image_picker` copies each picked photo into `<cache>/<uuid>/` and writes camera photos as `<cache>/<uuid><digits>.<ext>`; import deletes the photo but not the folder. On start-up, after recovery, entries with exactly those names are deleted; nothing else in the cache (the render caches live there too).
 - The Android photo picker shows **Done** even in single-photo mode, but allows only one selection.
 
 Implementation notes (T14):
 
-- `afterAddRoute` (`features/photos/ui/add_photos.dart`) decides what opens after an add, for the project screen's Add photo / Add reference and the project list's Take photo. Photos recovered at start-up (above) don't open anything: they keep the snackbar with **Open**, so launching the app never lands on an unexpected screen.
+- `afterAddRoute` (`features/photos/ui/add_photos.dart`) decides what opens after an add, for the project screen's Add photo / Add reference and the project list's Take photo. Photos recovered at start-up (above) don't open anything, so launching the app never lands on an unexpected screen.
 - **Review queue:** carried in the crop route's query, `…/crop?find=canvas&queue=<id>,<id>&of=<total>` (`ReviewQueue`; `…/autocrop` until M3), so nothing global holds it. In queue mode Crop shows "2 of 3" under its title (not for a single photo) and **Skip**; Apply and Skip go on to the next photo; Cancel, Android back, or finishing the last photo return to the project screen.
 - **New reference:** `…/crop?after=add` adds **Skip**; Apply, Skip, Cancel and back all return to the project. The lock starts at the project's ratio, as manual crop always does (§3.7).
 
@@ -309,7 +309,7 @@ The `Edits` Dart class (immutable, `toJson`/`fromJson`) lives in `lib/core/imagi
 
 - The UI sees a domain `Project` (`lib/features/projects/domain/`) with a sealed `ProjectSize` (`NoSize` / `RatioSize` / `PhysicalSize`), never Drift's `ProjectRecord`.
 - `update` changes only the fields passed; any name change clears `name_is_default`; blank names and non-positive sizes are rejected; an update that changes nothing writes nothing.
-- `delete` / `restore` set or clear `deleted_at` and also bump `updated_at` / `updated_by_device_id` (needed for sync). Consequence: a project restored with Undo moves to the top of the list.
+- `delete` / `restore` set or clear `deleted_at` and also bump `updated_at` / `updated_by_device_id` (needed for sync). Consequence: a restored project moves to the top of the list.
 - Deleting a project does not tombstone its images; they are unreachable while the project is deleted and return with it. The purge job (§4.4) handles both cases.
 - `referenceImageId` is changed only by `ImageRepository.setAsReference` (T6), not by `ProjectRepository.update`.
 

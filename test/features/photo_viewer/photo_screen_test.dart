@@ -3,7 +3,6 @@ import 'package:filbert/app/routes.dart';
 import 'package:filbert/features/photo_viewer/photo_page.dart';
 import 'package:filbert/features/photo_viewer/photo_screen.dart';
 import 'package:filbert/features/photos/data/image_renderer.dart';
-import 'package:filbert/features/view_aids/ui/aid_toolbar.dart';
 import 'package:filbert/features/photos/domain/project_image.dart';
 import 'package:flutter/gestures.dart'
     show kDoubleTapTimeout, kLongPressTimeout;
@@ -68,6 +67,14 @@ void main() {
 
   Future<void> choose(WidgetTester tester, String item) async {
     await tester.tap(find.text(item));
+    await tester.pumpAndSettle();
+  }
+
+  /// Delete from the menu, then Delete in the confirm dialog.
+  Future<void> delete(WidgetTester tester) async {
+    await choose(tester, 'Delete');
+    expect(find.text('Delete this photo?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
   }
 
@@ -268,25 +275,31 @@ void main() {
 
       expect(images.calls, ['setAsReference $projectId ${b.id}']);
       expect(shown(tester), b.id);
-      expect(find.text('Set as the reference.'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
       // Now first in the order.
       await swipe(tester, toNext: false);
       expect(shown(tester), b.id);
     });
 
-    testWidgets('Delete shows the next photo; Undo restores', (tester) async {
+    testWidgets('Delete asks, then shows the next photo', (tester) async {
       await open(tester, b.id);
       await menuItems(tester);
-      await choose(tester, 'Delete');
+      await delete(tester);
 
       expect(images.calls, ['delete ${b.id}']);
       expect(shown(tester), a.id);
-      expect(find.text('Photo deleted.'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
 
-      await tester.tap(find.text('Undo'));
+    testWidgets('cancelling Delete keeps the photo', (tester) async {
+      await open(tester, b.id);
+      await menuItems(tester);
+      await choose(tester, 'Delete');
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
-      expect(images.calls.last, 'restore ${b.id}');
-      expect(shown(tester), a.id, reason: 'stays where it was');
+
+      expect(images.calls, isEmpty);
+      expect(shown(tester), b.id);
     });
 
     testWidgets('deleting the last photo in the order shows the previous', (
@@ -294,7 +307,7 @@ void main() {
     ) async {
       await open(tester, a.id);
       await menuItems(tester);
-      await choose(tester, 'Delete');
+      await delete(tester);
       expect(shown(tester), b.id);
     });
 
@@ -310,29 +323,13 @@ void main() {
         initialLocation: Routes.photo(lone, only.id),
       );
       await menuItems(tester);
-      await choose(tester, 'Delete');
+      await delete(tester);
 
       expect(
         container.read(routerProvider).state.uri.toString(),
         Routes.project(lone),
       );
-      expect(find.text('Photo deleted.'), findsOneWidget);
+      expect(images.calls, contains('delete ${only.id}'));
     });
-  });
-
-  testWidgets("a snackbar doesn't cover the aid toolbar", (tester) async {
-    await open(tester, c.id);
-    await menuItems(tester);
-    await choose(tester, 'Delete');
-    final snackBar = tester.getRect(find.byType(SnackBar));
-    expect(
-      snackBar.bottom,
-      lessThanOrEqualTo(tester.getTopLeft(find.byType(AidToolbar)).dy),
-    );
-    // The photo still runs on behind the toolbar.
-    expect(
-      tester.getRect(find.byType(PageView)).bottom,
-      tester.getSize(find.byType(MaterialApp)).height,
-    );
   });
 }

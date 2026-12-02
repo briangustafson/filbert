@@ -65,8 +65,7 @@ class MaxWidth extends StatelessWidget {
 }
 
 /// A full-screen editor page on black (crop, auto-crop review): [body]
-/// fills the screen above [controls], which sit in the Scaffold's footer so
-/// snackbars appear above them instead of covering them.
+/// fills the screen above [controls], which sit in the Scaffold's footer.
 class EditorScaffold extends StatelessWidget {
   const EditorScaffold({super.key, required this.body, this.controls});
 

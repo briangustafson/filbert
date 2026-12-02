@@ -265,13 +265,13 @@ void main() {
   });
 
   group('start-up', () {
-    testWidgets('recovers a lost photo, then clears picker leftovers', (
+    testWidgets('recovers a lost photo quietly, then clears picker leftovers', (
       tester,
     ) async {
       final pending = FakePendingCaptureStore()
         ..value = CaptureForProject(projectId);
       source.lost = [picked('lost.jpg')];
-      final container = await pumpFilbertApp(
+      await pumpFilbertApp(
         tester,
         projects: projects,
         images: images,
@@ -281,14 +281,8 @@ void main() {
 
       expect(source.calls, ['retrieveLost', 'clearLeftovers']);
       expect(images.calls, ['import $projectId 1']);
-      expect(find.text('Added the photo you took.'), findsOneWidget);
-
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
-      expect(
-        container.read(routerProvider).state.uri.toString(),
-        Routes.project(projectId),
-      );
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('nothing lost: no message', (tester) async {

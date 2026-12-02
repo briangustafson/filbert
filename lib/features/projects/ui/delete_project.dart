@@ -4,14 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/project_repository.dart';
 import '../domain/project.dart';
 
-/// How long the "Deleted" snackbar offers Undo.
-const projectUndoDuration = Duration(seconds: 6);
-
-/// Confirms, deletes (tombstones) [project], and shows a snackbar with Undo.
+/// Confirms, then deletes (tombstones) [project].
 ///
 /// [beforeDelete] runs after confirmation and before the delete, e.g. to
-/// leave the project's own screen. The snackbar uses the app-level
-/// messenger, so it stays visible across that navigation.
+/// leave the project's own screen.
 Future<void> confirmAndDeleteProject(
   BuildContext context,
   WidgetRef ref,
@@ -37,21 +33,7 @@ Future<void> confirmAndDeleteProject(
   );
   if (confirmed != true || !context.mounted) return;
 
-  final messenger = ScaffoldMessenger.of(context);
   final repository = ref.read(projectRepositoryProvider);
   beforeDelete?.call();
   await repository.delete(project.id);
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('Deleted “${project.name}”'),
-        duration: projectUndoDuration,
-        persist: false,
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => repository.restore(project.id),
-        ),
-      ),
-    );
 }

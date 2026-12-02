@@ -142,8 +142,13 @@ void main() {
       const GooglePhotosException(GooglePhotosFailure.offline),
     );
     await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(AlertDialog, "Couldn't reach Google Photos."),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text("Couldn't reach Google Photos."), findsOneWidget);
   });
 
   testWidgets('declining access opens nothing', (tester) async {

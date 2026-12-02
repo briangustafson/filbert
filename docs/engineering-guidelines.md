@@ -45,6 +45,7 @@ packages/       canvas_detect/ (M1), sync_engine/ (M3)
 - Import `dartcv4` only as `import 'package:dartcv4/dartcv.dart' as cv;`. dartcv4 functions that take a size or criteria record (`resize`, `gaussianBlur`, `warpPerspective`, `kmeans`, …) are called through `package:canvas_detect/safe_cv.dart`, never as `cv.<name>`; a test enforces it (m1-design §7).
 - No secrets or tokens in the DB, logs, or synced data; use platform secure storage.
 - Each feature must be usable on its own (e.g. a user who only wants auto-crop).
+- No snackbars. Say nothing when the result is visible; tell failures and other things the user can't see in a dialog with OK (`showMessage`, `lib/app/messages.dart`); deletes ask first.
 
 ## Testing
 

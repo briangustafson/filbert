@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sync_engine/sync_engine.dart' show UnavailableReason;
 
+import '../../../app/messages.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/clock/clock.dart';
 import '../data/sync_controller.dart';
@@ -167,10 +168,7 @@ class _SyncSettingsSectionState extends ConsumerState<SyncSettingsSection> {
   }
 
   void _say(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) showMessage(rootNavigator(context), message);
   }
 }
 

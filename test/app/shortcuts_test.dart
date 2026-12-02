@@ -158,17 +158,17 @@ void main() {
       expect(find.byType(ProjectListScreen), findsOneWidget);
     }, variant: mac);
 
-    testWidgets('Delete deletes the focused photo, with Undo', (tester) async {
+    testWidgets('Delete asks, then deletes the focused photo', (tester) async {
       await open(tester, Routes.project(projectId));
       final tile = find.byKey(ValueKey(b));
       await tabTo(tester, tile);
       await press(tester, LogicalKeyboardKey.backspace);
+      expect(find.text('Delete this photo?'), findsOneWidget);
+      expect(images.calls, isNot(contains('delete $b')));
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
       expect(images.calls, contains('delete $b'));
       expect(images.calls, isNot(contains('delete $a')));
-      expect(find.text('Photo deleted.'), findsOneWidget);
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(images.calls, contains('restore $b'));
     }, variant: mac);
 
     testWidgets('typing in a field is left alone; Esc leaves the field', (

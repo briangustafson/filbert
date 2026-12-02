@@ -120,6 +120,10 @@ Done between T9 and T10, in one PR:
 - **A purged original that's on Drive becomes "on Drive only"**, so a restore on another device downloads it again (it showed a spinner forever).
 - **A project's cover is its reference photo** if it has one, else the most recently taken photo (m1-design §3.2).
 
+Done after T13, before M4, each its own PR:
+- **macOS build on PRs only**, not on main (m3-design proposal 8).
+- **No snackbars** (engineering guidelines, Code): deleting a photo asks first and nothing offers Undo; confirmations are gone (Save as new image shows the new photo, Show in Finder is gone); failures and notices are a dialog with OK.
+
 ## Notes and later ideas
 
 (Add ideas that come up during M3 but belong to a later milestone here, rather than building them now.)

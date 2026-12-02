@@ -368,11 +368,6 @@ class _CropViewState extends ConsumerState<_CropView> {
       'notes': '',
     });
     await Clipboard.setData(ClipboardData(text: json));
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Corners copied as JSON.')));
-    }
   }
 
   @override

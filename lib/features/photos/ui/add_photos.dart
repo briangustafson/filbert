@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/adaptive_sheet.dart';
+import '../../../app/messages.dart';
 import '../../../app/routes.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../autocrop/review_queue.dart';
@@ -65,7 +66,7 @@ Future<PhotoSourceChoice?> showPhotoSourceSheet(
 /// Asks where photos come from (straight to the picker when it's the only
 /// choice), then adds them to [projectId]'s grid (several
 /// allowed) or as its reference (one), and opens what follows an add
-/// ([afterAddRoute]). Reports failures in a snackbar.
+/// ([afterAddRoute]). Reports failures in a dialog.
 Future<void> addPhotos(
   BuildContext context,
   WidgetRef ref,
@@ -91,7 +92,7 @@ Future<void> addPhotos(
       asReference: asReference,
     );
   }
-  final messenger = ScaffoldMessenger.of(context);
+  final navigator = rootNavigator(context);
   final imports = ref.read(photoImportsProvider.notifier);
   try {
     final result = await switch (choice) {
@@ -103,9 +104,7 @@ Future<void> addPhotos(
         imports.pickFromDevice(projectId, asReference: asReference),
     };
     if (result.failed > 0) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(failedMessage(result.failed))),
-      );
+      await showMessage(navigator, failedMessage(result.failed));
     }
     final next = await afterAddRoute(
       ref,
@@ -116,14 +115,11 @@ Future<void> addPhotos(
     if (next != null && context.mounted) context.go(next);
   } on Exception catch (e) {
     debugPrint('Adding photos failed: $e');
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          choice == PhotoSourceChoice.camera
-              ? "Couldn't open the camera."
-              : "Couldn't open your photos.",
-        ),
-      ),
+    await showMessage(
+      navigator,
+      choice == PhotoSourceChoice.camera
+          ? "Couldn't open the camera."
+          : "Couldn't open your photos.",
     );
   }
 }
@@ -136,14 +132,13 @@ Future<void> _addFromGooglePhotos(
   String projectId, {
   required bool asReference,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
-  void say(String message) =>
-      messenger.showSnackBar(SnackBar(content: Text(message)));
+  final navigator = rootNavigator(context);
+  Future<void> say(String message) => showMessage(navigator, message);
   try {
     if (!await ref.read(googlePhotosImportProvider).connect()) return;
   } on AuthFailed catch (e) {
     debugPrint('Google Photos sign-in failed: $e');
-    say("Couldn't sign in to Google.");
+    await say("Couldn't sign in to Google.");
     return;
   }
   if (!context.mounted) return;
@@ -153,17 +148,17 @@ Future<void> _addFromGooglePhotos(
     case null:
       return;
     case GooglePhotosFailed(:final failure):
-      say(googlePhotosMessage(failure));
+      await say(googlePhotosMessage(failure));
     case GooglePhotosPicked(:final done):
       if (done.skipped > 0) {
-        say(
+        await say(
           done.skipped == 1
               ? 'A video was skipped: Filbert adds photos only.'
               : '${done.skipped} videos were skipped: Filbert adds photos '
                     'only.',
         );
       }
-      if (done.photos.isEmpty) return;
+      if (done.photos.isEmpty || !context.mounted) return;
       await addDroppedPhotos(
         context,
         ref,
@@ -195,14 +190,12 @@ Future<void> addDroppedPhotos(
   List<PickedPhoto> photos, {
   bool asReference = false,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final navigator = rootNavigator(context);
   final result = await ref
       .read(photoImportsProvider.notifier)
       .addPicked(projectId, photos, asReference: asReference);
   if (result.failed > 0) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(failedMessage(result.failed))),
-    );
+    await showMessage(navigator, failedMessage(result.failed));
   }
   final next = await afterAddRoute(
     ref,
@@ -221,18 +214,13 @@ Future<void> startProjectFromDrop(
   WidgetRef ref,
   List<PickedPhoto> photos,
 ) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final navigator = rootNavigator(context);
   final created = await ref
       .read(photoImportsProvider.notifier)
       .newProjectFromDropped(photos);
   final failed = created.result.failed;
-  if (failed == photos.length) {
-    messenger.showSnackBar(SnackBar(content: Text(failedMessage(failed))));
-    return;
-  }
-  if (failed > 0) {
-    messenger.showSnackBar(SnackBar(content: Text(failedMessage(failed))));
-  }
+  if (failed > 0) await showMessage(navigator, failedMessage(failed));
+  if (failed == photos.length) return;
   if (!context.mounted) return;
   context.go(Routes.project(created.projectId));
   final next = await afterAddRoute(

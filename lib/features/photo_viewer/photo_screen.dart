@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/layout.dart';
 import '../../app/routes.dart';
 import '../../app/shortcuts.dart';
-import '../export/data/export_destination.dart';
 import '../export/ui/export_sheet.dart';
 import '../photos/data/image_providers.dart';
 import '../photos/data/image_repository.dart';
@@ -60,6 +59,9 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
   late String _currentId = widget.imageId;
   PageController? _pages;
   List<String> _ids = const [];
+
+  /// A photo to show once it's in the list (a new photo from Export).
+  String? _pendingId;
   var _zoomed = false;
   var _chrome = true;
   Timer? _hideTimer;
@@ -189,56 +191,28 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
 
   Future<void> _setAsReference(ProjectImage image) async {
     _showChrome();
-    final messenger = ScaffoldMessenger.of(context);
     await ref
         .read(imageRepositoryProvider)
         .setAsReference(widget.projectId, image.id);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Set as the reference.')),
-    );
   }
 
-  /// The export sheet (m2-design §3.5), then a snackbar for what it did.
+  /// The export sheet (m2-design §3.5). Saving as a new photo shows it;
+  /// the other outcomes need nothing more.
   Future<void> _export(ProjectImage image) async {
     _hideTimer?.cancel();
-    final messenger = ScaffoldMessenger.of(context);
     final outcome = await showExportSheet(context, image);
     if (!mounted) return;
     _showChrome();
-    switch (outcome) {
-      case null:
-        return;
-      case SavedToGallery():
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Saved to the gallery.')),
-        );
-      case SavedToFile(:final path):
-        messenger.showSnackBar(
-          SnackBar(
-            content: const Text('Saved.'),
-            action: SnackBarAction(
-              label: 'Show in Finder',
-              onPressed: () => ref.read(exportDestinationProvider).reveal(path),
-            ),
-          ),
-        );
-      case SavedAsNewPhoto(:final photo):
-        messenger.showSnackBar(
-          SnackBar(
-            content: const Text('Saved as a new photo.'),
-            action: SnackBarAction(
-              label: 'Open',
-              onPressed: () => _showPhoto(photo.id),
-            ),
-          ),
-        );
-    }
+    if (outcome case SavedAsNewPhoto(:final photo)) _showPhoto(photo.id);
   }
 
-  /// Swipes to [imageId] if it's one of the photos.
+  /// Swipes to [imageId], or to it once it's one of the photos.
   void _showPhoto(String imageId) {
     final index = _ids.indexOf(imageId);
-    if (index < 0) return;
+    if (index < 0) {
+      _pendingId = imageId;
+      return;
+    }
     setState(() {
       _currentId = imageId;
       _zoomed = false;
@@ -247,26 +221,30 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
     if (pages != null && pages.hasClients) pages.jumpToPage(index);
   }
 
-  /// No snackbar: the photo visibly changes, and Undo (menu, ⌘Z) brings
+  /// Nothing to tell: the photo visibly changes, and Undo (menu, ⌘Z) brings
   /// the edits back, as for Undo and Redo themselves.
   Future<void> _revert(ProjectImage image) =>
       ref.read(imageRepositoryProvider).revert(image.id);
 
-  /// Shows the next photo (else the previous one, else returns to the
-  /// project), then deletes, with Undo.
+  /// Asks; then shows the next photo (else the previous one, else returns
+  /// to the project) and deletes.
   Future<void> _delete(ProjectImage image) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final repository = ref.read(imageRepositoryProvider);
     final next = neighbourAfterDelete(_ids, image.id);
-    if (next == null) {
-      context.go(Routes.project(widget.projectId));
-    } else {
-      setState(() {
-        _currentId = next;
-        _zoomed = false;
-      });
-    }
-    await deletePhotoWithUndo(messenger, repository, image.id);
+    await confirmAndDeletePhoto(
+      context,
+      ref.read(imageRepositoryProvider),
+      image.id,
+      beforeDelete: () {
+        if (next == null) {
+          context.go(Routes.project(widget.projectId));
+        } else {
+          setState(() {
+            _currentId = next;
+            _zoomed = false;
+          });
+        }
+      },
+    );
   }
 
   /// Esc closes an open panel, else goes back to the project.
@@ -352,6 +330,12 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
         project.value?.referenceImageId,
         images.value!,
       );
+      if (_pendingId case final id? when ordered.any((i) => i.id == id)) {
+        // [_pagesFor] then jumps to it, as the list changed.
+        _currentId = id;
+        _zoomed = false;
+        _pendingId = null;
+      }
       current = ordered.where((i) => i.id == _currentId).firstOrNull;
       photoCount = ordered.length;
       if (project.value == null || current == null) {
@@ -411,8 +395,7 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
         bindings: _bindings(current, photoCount),
         child: Scaffold(
           backgroundColor: Colors.black,
-          // The photo runs on behind the toolbar; the toolbar is the footer
-          // so snackbars appear above it, not over it.
+          // The photo runs on behind the toolbar, the footer.
           extendBody: true,
           bottomNavigationBar: current == null
               ? null

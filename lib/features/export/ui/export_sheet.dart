@@ -20,7 +20,7 @@ import '../data/render_service.dart';
 import '../domain/export_options.dart';
 import '../domain/gallery_file_name.dart';
 
-/// What an export ended with, for the photo screen's snackbar.
+/// What an export ended with, for the photo screen.
 sealed class ExportOutcome {
   const ExportOutcome();
 }
