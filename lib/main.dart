@@ -36,8 +36,8 @@ Future<void> main() async {
   );
 
   // Background housekeeping; never blocks start-up.
-  // Exports are one-off files, kept only while the app runs (m2-design
-  // §5.4).
+  // Exports and Ask AI hand-offs are one-off files, kept only while the
+  // app runs (m2-design §5.4, m4-design §5.1).
   unawaited(
     files.clearExports().catchError((Object e) {
       debugPrint('Clearing exports failed: $e');

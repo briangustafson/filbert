@@ -150,12 +150,12 @@ A new record kind in `packages/sync_engine`: JSON `kind` `prompt`, file name `pr
 
 1. Render (or reuse) each image's 2048 px preview (proposal 3) and copy it into a temp folder as `filbert-1.jpg`, `filbert-2.jpg` (painting, then reference), so the AI app sees plain names.
 2. Compose the text (§4.2) and copy it to the clipboard.
-3. Hand off (below). The sheet closes when the hand-off has been started; Filbert can't know what the user does in the other app.
-4. Temp files are cleared at the next launch (as the picker's leftovers are, m1-design §3.6).
+3. Hand off (below). The sheet closes when the hand-off has been started; Filbert can't know what the user does in the other app. (On Android the share sheet reports back once an app is picked or it's dismissed, so the Ask AI sheet stays behind it until then.)
+4. Temp files are cleared at the next launch. Each send gets its own folder, `ai-<time>/` under the exports folder, so an app still reading the last send isn't disturbed; they're cleared with the exports (m2-design §5.4) (decided in T5).
 
 ### 5.2 Android
 
-`share_plus`'s `shareXFiles(files, text: …)`: the system share sheet, where the user picks the Claude or ChatGPT app or any other. Some apps take only the images; the clipboard copy covers that.
+`share_plus`'s `SharePlus.instance.share(ShareParams(files: …, text: …))`: the system share sheet, where the user picks the Claude or ChatGPT app or any other. Some apps take only the images; the clipboard copy covers that. The Claude Android app is one of them (checked in T5): the photos arrive, and the prompt is pasted.
 
 ### 5.3 macOS
 

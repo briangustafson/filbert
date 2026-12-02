@@ -52,20 +52,17 @@ final class OwnPromptsProvider
 
 String _$ownPromptsHash() => r'c24b2fa7b6c5ecc138c14f37d961d56acecb620b';
 
-/// Where Ask AI sends (m4-design §6). Until the hand-off (T5) it only copies
-/// the prompt.
+/// Where Ask AI sends (m4-design §6): the hand-off to another app.
 
 @ProviderFor(aiProvider)
 final aiProviderProvider = AiProviderProvider._();
 
-/// Where Ask AI sends (m4-design §6). Until the hand-off (T5) it only copies
-/// the prompt.
+/// Where Ask AI sends (m4-design §6): the hand-off to another app.
 
 final class AiProviderProvider
     extends $FunctionalProvider<AiProvider, AiProvider, AiProvider>
     with $Provider<AiProvider> {
-  /// Where Ask AI sends (m4-design §6). Until the hand-off (T5) it only copies
-  /// the prompt.
+  /// Where Ask AI sends (m4-design §6): the hand-off to another app.
   AiProviderProvider._()
     : super(
         from: null,
@@ -99,4 +96,4 @@ final class AiProviderProvider
   }
 }
 
-String _$aiProviderHash() => r'4f1b9771e84e7cbe44b24680ddbb73ffab54365f';
+String _$aiProviderHash() => r'9e86446630ca7f60e173f7779ce52eb1e2fd9bca';

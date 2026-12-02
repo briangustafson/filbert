@@ -34,10 +34,11 @@ Nothing to set up. For the manual checks in T5 and T6: the Claude and ChatGPT ap
   - Depends on: T1, T2
   - *Result:* `lib/features/ai/ui/`: `AskAiSheet` (built-ins, My prompts with an edit icon, the text box with Save as my prompt and the compare hint, Include, one button per `AiProvider` target, pinned) and `prompt_dialogs.dart` (title; edit with Delete, which asks). Images are the cached 2048 px previews, painting first. `aiProviderProvider` is `ClipboardOnlyAiProvider` (copies the text) until T5; `ownPromptsProvider`. Ask AI… after Export… in the photo menu. 17 widget tests at phone and desktop sizes (`FakeAiProvider`, `FakePromptRepository`); 832 pass. Checked on the emulator: the sheet opens and Share… copies the prompt.
 
-- [ ] **T5 — Hand-off on Android**
+- [x] **T5 — Hand-off on Android**
   - Add `share_plus`; `HandoffAiProvider` (§5.1–5.2): previews to temp files, clipboard, share sheet; temp files cleared at launch.
   - *Done when:* provider tests with the platform calls faked; checked by you on your phone with the Claude and ChatGPT apps.
   - Depends on: T4
+  - *Result:* `share_plus` 13.3.1. `HandoffAiProvider` (`lib/features/ai/data/handoff_ai_provider.dart`) behind `AiHandoffPlatform` (clipboard, `SharePlus`): copies the previews to `exports/ai-<time>/filbert-N.jpg`, copies the text, shares images and text. Cleared at launch with the exports. Replaces T4's clipboard-only stand-in; the Mac offers Share… only until T6. 5 provider tests; 837 pass. Checked on the emulator: the share sheet shows the photo and the full prompt. Checked by Brian on his phone: the Claude app receives the photos but not the text, which is pasted from the clipboard.
 
 - [ ] **T6 — Hand-off on the Mac**
   - Share… through the share menu; Open Claude / Open ChatGPT with the folder dialog and the browser (§5.3); record whether the AI apps appear in the share menu (§9).
