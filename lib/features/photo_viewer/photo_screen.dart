@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/layout.dart';
 import '../../app/routes.dart';
 import '../../app/shortcuts.dart';
+import '../ai/ui/ask_ai_sheet.dart';
 import '../export/ui/export_sheet.dart';
 import '../photos/data/image_providers.dart';
 import '../photos/data/image_repository.dart';
@@ -204,6 +205,13 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
     if (!mounted) return;
     _showChrome();
     if (outcome case SavedAsNewPhoto(:final photo)) _showPhoto(photo.id);
+  }
+
+  /// The Ask AI sheet about [image] (m4-design §3).
+  Future<void> _askAi(ProjectImage image) async {
+    _hideTimer?.cancel();
+    await showAskAiSheet(context, image);
+    if (mounted) _showChrome();
   }
 
   /// Swipes to [imageId], or to it once it's one of the photos.
@@ -463,6 +471,7 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
                                 .redo(current!.id),
                             onRevert: () => _revert(current!),
                             onExport: () => _export(current!),
+                            onAskAi: () => _askAi(current!),
                             onSetAsReference: () => _setAsReference(current!),
                             onDelete: () => _delete(current!),
                           ),
@@ -700,6 +709,7 @@ class _PhotoMenu extends StatelessWidget {
     required this.onRedo,
     required this.onRevert,
     required this.onExport,
+    required this.onAskAi,
     required this.onSetAsReference,
     required this.onDelete,
   });
@@ -715,6 +725,7 @@ class _PhotoMenu extends StatelessWidget {
   final VoidCallback onRedo;
   final VoidCallback onRevert;
   final VoidCallback onExport;
+  final VoidCallback onAskAi;
   final VoidCallback onSetAsReference;
   final VoidCallback onDelete;
 
@@ -738,6 +749,8 @@ class _PhotoMenu extends StatelessWidget {
             onRevert();
           case _PhotoAction.export:
             onExport();
+          case _PhotoAction.askAi:
+            onAskAi();
           case _PhotoAction.setAsReference:
             onSetAsReference();
           case _PhotoAction.delete:
@@ -759,6 +772,7 @@ class _PhotoMenu extends StatelessWidget {
             child: Text('Revert to original'),
           ),
         const PopupMenuItem(value: _PhotoAction.export, child: Text('Export…')),
+        const PopupMenuItem(value: _PhotoAction.askAi, child: Text('Ask AI…')),
         if (!isReference)
           const PopupMenuItem(
             value: _PhotoAction.setAsReference,
@@ -770,7 +784,16 @@ class _PhotoMenu extends StatelessWidget {
   }
 }
 
-enum _PhotoAction { crop, undo, redo, revert, export, setAsReference, delete }
+enum _PhotoAction {
+  crop,
+  undo,
+  redo,
+  revert,
+  export,
+  askAi,
+  setAsReference,
+  delete,
+}
 
 class _Missing extends StatelessWidget {
   const _Missing();

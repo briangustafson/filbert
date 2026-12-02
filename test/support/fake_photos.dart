@@ -246,15 +246,26 @@ class FakeImageRepository implements ImageRepository {
 /// With [hang], requests never finish instead (the loading state); with
 /// [file], they all return that file.
 class FakeImageRenderer implements ImageRenderer {
-  FakeImageRenderer({this.hang = false, this.file});
+  FakeImageRenderer({this.hang = false, this.file, this.previews});
 
   final bool hang;
   final File? file;
+
+  /// A preview per image id, overriding [file].
+  final Map<String, File>? previews;
   final requests = <String>[];
 
   @override
-  Future<File> preview(ProjectImage image) =>
-      _request('preview ${image.id}${image.edits.isNone ? '' : ' edited'}');
+  Future<File> preview(ProjectImage image) {
+    final own = previews?[image.id];
+    if (own != null) {
+      requests.add('preview ${image.id}');
+      return Future.value(own);
+    }
+    return _request(
+      'preview ${image.id}${image.edits.isNone ? '' : ' edited'}',
+    );
+  }
 
   @override
   Future<File> thumbnail(ProjectImage image, int px) =>

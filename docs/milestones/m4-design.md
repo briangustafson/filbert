@@ -71,6 +71,14 @@ The photo screen's menu gains **Ask AI…** (after Export…). It opens a sheet 
 
 Editing an own prompt (proposal 2) opens a small dialog with Title and Text, Save and Delete. Deleting asks first (engineering guidelines).
 
+Decided in T4:
+
+- Each own prompt has an **edit icon** on both platforms (rather than a long press on Android, which is easy to miss).
+- Picking another prompt **replaces the text box** without asking; edits are for one send, and Save as my prompt keeps them.
+- Deleting the selected prompt selects the first built-in again.
+- The prompt list, text box and Include scroll together; the send buttons stay pinned at the bottom.
+- While the previews render, the buttons give way to "Getting the photos ready…"; a failure shows in the sheet, as in Export.
+
 ### 3.2 Include options
 
 | Option | Shown when | Default | Adds |
