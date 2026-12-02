@@ -1,23 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../projects/ui/delete_project.dart' show projectUndoDuration;
 import '../data/image_repository.dart';
 
-/// Deletes the photo and offers Undo in a snackbar (m1-design §3.5).
-Future<void> deletePhotoWithUndo(
-  ScaffoldMessengerState messenger,
+/// Asks, then deletes (tombstones) the photo (m1-design §3.5). True if it
+/// was deleted.
+///
+/// [beforeDelete] runs after confirmation and before the delete, e.g. to
+/// show the next photo.
+Future<bool> confirmAndDeletePhoto(
+  BuildContext context,
   ImageRepository repository,
-  String imageId,
-) async {
-  await repository.delete(imageId);
-  messenger.showSnackBar(
-    SnackBar(
-      content: const Text('Photo deleted.'),
-      duration: projectUndoDuration,
-      action: SnackBarAction(
-        label: 'Undo',
-        onPressed: () => repository.restore(imageId),
-      ),
+  String imageId, {
+  VoidCallback? beforeDelete,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Delete this photo?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Delete'),
+        ),
+      ],
     ),
   );
+  if (confirmed != true || !context.mounted) return false;
+  beforeDelete?.call();
+  await repository.delete(imageId);
+  return true;
 }

@@ -16,7 +16,6 @@ import 'package:filbert/features/photo_viewer/photo_page.dart';
 import 'package:filbert/features/photos/domain/project_image.dart';
 import 'package:filbert/features/view_aids/domain/view_aids.dart';
 import 'package:filbert/features/view_aids/domain/view_prefs.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -111,8 +110,8 @@ void main() {
         final (image, options) = exports.requests.single;
         expect(image, photo);
         expect(options.hasAids, isFalse);
-        expect(find.text('Saved to the gallery.'), findsOneWidget);
         expect(find.text('Export'), findsNothing, reason: 'sheet closed');
+        expect(find.byType(SnackBar), findsNothing);
         expect(tester.takeException(), isNull);
       });
 
@@ -146,7 +145,6 @@ void main() {
       group('Save to file… (the Mac)', () {
         late Directory folder;
         late List<({String name, String? initial})> dialogs;
-        late List<String> revealed;
         String? Function(String name)? answer;
 
         /// Taps Save to file…; the copy is real file I/O, which needs real
@@ -170,7 +168,6 @@ void main() {
           folder = Directory.systemTemp.createTempSync('export');
           addTearDown(() => folder.deleteSync(recursive: true));
           dialogs = [];
-          revealed = [];
           answer = (name) => '${folder.path}/$name';
           gallery.available = false;
           destination = FileExportDestination(
@@ -183,27 +180,7 @@ void main() {
           );
         });
 
-        testWidgets('saves where the dialog says, then shows it in Finder', (
-          tester,
-        ) async {
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-              .setMockMethodCallHandler(const MethodChannel('filbert/finder'), (
-                call,
-              ) async {
-                if (call.method == 'reveal') {
-                  revealed.add(call.arguments as String);
-                }
-                return null;
-              });
-          addTearDown(
-            () => TestDefaultBinaryMessengerBinding
-                .instance
-                .defaultBinaryMessenger
-                .setMockMethodCallHandler(
-                  const MethodChannel('filbert/finder'),
-                  null,
-                ),
-          );
+        testWidgets('saves where the dialog says', (tester) async {
           await open(tester);
           expect(find.byKey(const ValueKey('export-gallery')), findsNothing);
           await saveToFile(tester);
@@ -215,11 +192,7 @@ void main() {
           final saved = File('${folder.path}/${dialog.name}');
           expect(saved.readAsBytesSync(), exports.file.readAsBytesSync());
           expect(store.folder, folder.path, reason: 'remembered');
-
-          expect(find.text('Saved.'), findsOneWidget);
-          await tester.tap(find.text('Show in Finder'));
-          await tester.pumpAndSettle();
-          expect(revealed, [saved.path]);
+          expect(find.text('Export'), findsNothing, reason: 'sheet closed');
         });
 
         testWidgets('the dialog opens where the last export went', (
@@ -254,7 +227,7 @@ void main() {
         testWidgets('Save as new image is still there', (tester) async {
           await open(tester);
           await tap(tester, find.byKey(const ValueKey('export-new-photo')));
-          expect(find.text('Saved as a new photo.'), findsOneWidget);
+          expect(images.derivedFrom, hasLength(1));
         });
       });
 
@@ -269,7 +242,7 @@ void main() {
         expect(saved.fileName, endsWith('.jpg'));
       });
 
-      testWidgets('save as new image, then Open shows it', (tester) async {
+      testWidgets('save as new image shows the new photo', (tester) async {
         await open(tester, aids: [Aid.gray]);
         await tap(tester, find.byKey(const ValueKey('export-new-photo')));
         expect(images.calls, contains('importDerived $projectId'));
@@ -277,10 +250,6 @@ void main() {
         final json = jsonDecode(images.derivedFrom[newId]!) as Map;
         expect(json['imageId'], photo.id);
         expect(json['aids'], {'tone': 'gray'});
-        expect(find.text('Saved as a new photo.'), findsOneWidget);
-
-        await tester.tap(find.text('Open'));
-        await tester.pumpAndSettle();
         final shown = tester
             .widget<PhotoPage>(find.byType(PhotoPage).hitTestable())
             .image
@@ -305,7 +274,8 @@ void main() {
 
         exports.gate!.complete();
         await tester.pumpAndSettle();
-        expect(find.text('Saved to the gallery.'), findsOneWidget);
+        expect(find.text('Exporting at full size…'), findsNothing);
+        expect(gallery.saved, hasLength(1));
       });
 
       testWidgets('a render error shows in the sheet; trying again works', (

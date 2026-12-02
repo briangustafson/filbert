@@ -191,7 +191,7 @@ void main() {
     });
   });
 
-  testWidgets('Delete project → confirm → list with Undo', (tester) async {
+  testWidgets('Delete project → confirm → the list', (tester) async {
     final container = await pumpFilbertApp(
       tester,
       projects: projects,
@@ -216,12 +216,7 @@ void main() {
       container.read(routerProvider).state.uri.toString(),
       Routes.projectList,
     );
-    expect(find.text('Deleted “Harbor”'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
-    await tester.pumpAndSettle();
-    expect(projects.isDeleted(project.id), isFalse);
-    expect(find.text('Harbor'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('a missing project shows a way back', (tester) async {

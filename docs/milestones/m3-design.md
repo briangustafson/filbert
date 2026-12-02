@@ -95,7 +95,7 @@ The same routes and screens as the phone. Width breakpoints follow Material's wi
 | Where | Keys |
 |---|---|
 | Project list | ⌘N new project · Return opens the focused project |
-| Project screen | ⌘O add photos · Delete (or Backspace) deletes the photo whose tile has keyboard focus (Tab moves it), with the usual undo snackbar · Esc back |
+| Project screen | ⌘O add photos · Delete (or Backspace) deletes the photo whose tile has keyboard focus (Tab moves it), after the usual confirm · Esc back |
 | Photo screen | ← / → previous / next photo · Esc closes a panel, else goes back · ⌘Z undo · ⇧⌘Z redo · ⌘E Export… · G grid · B gray · V values · C colors · O compare · Space (hold) shows the original · ⌘+ / ⌘− / ⌘0 zoom in / out / fit |
 | Crop screen | Return applies · Esc cancels |
 | Settings | Esc back |
@@ -113,7 +113,7 @@ As built in T3:
 
 - Dropping image files (JPEG, PNG, HEIC) on the **project screen** adds them as photos, the same as Add photos (including auto-crop on add, if on). Dropping onto the empty reference slot sets the first one as the reference.
 - Dropping on the **project list** creates a new project with the first image as its reference and the rest as photos, then opens it.
-- Other files are ignored; if nothing in the drop is an image, a snackbar says "Filbert can only add photos."
+- Other files are ignored; if nothing in the drop is an image, a message says "Filbert can only add photos."
 - Package `desktop_drop` 0.8 (HLD §3.3); 0.9 needs `cross_file` 0.4, which `image_picker` doesn't allow yet.
 
 As built in T3 (`PhotoDropTarget`, `lib/features/photos/ui/photo_drop.dart`):
@@ -125,10 +125,10 @@ As built in T3 (`PhotoDropTarget`, `lib/features/photos/ui/photo_drop.dart`):
 
 ### 3.5 Export on the Mac
 
-- Export… (m2-design §3.5) shows **Save to file…** in place of Save to gallery, with Save as new image below it; the Mac never asks for Photos access. Save to file… opens a save dialog (`file_selector`'s `getSaveLocation`, JPEG only) with the gallery file name rule; JPEG at the same size and quality. Snackbar "Saved." with **Show in Finder**.
+- Export… (m2-design §3.5) shows **Save to file…** in place of Save to gallery, with Save as new image below it; the Mac never asks for Photos access. Save to file… opens a save dialog (`file_selector`'s `getSaveLocation`, JPEG only) with the gallery file name rule; JPEG at the same size and quality. The sheet closes when it's saved (a snackbar "Saved." with **Show in Finder** until 2026-12).
 - The dialog opens in the folder of the last Save to file… (`app_meta` `export_folder`, §4.5), the first time in Pictures (`$HOME/Pictures`: in the sandbox HOME is the container, whose Pictures links to the user's).
 - The dialog comes first and the render after, so cancelling costs nothing and leaves the sheet open. The sandbox lets the app write only the exact path the dialog returns, so the name is never changed after it.
-- Show in Finder opens the Finder with the file selected (`NSWorkspace.activateFileViewerSelecting`, over the `filbert/finder` channel), so `url_launcher` isn't needed until T12.
+- Show in Finder opened the Finder with the file selected (`NSWorkspace.activateFileViewerSelecting`, over the `filbert/finder` channel). Removed with the snackbars (2026-12).
 - `ExportDestination` (`lib/features/export/data/export_destination.dart`) is the gallery where `GallerySaver.available`, else a file; `GallerySaver` stays the Android path.
 
 ---
@@ -431,7 +431,7 @@ Approved by Brian (2026-11-18); versions are checked in the task that adds them.
 | `googleapis` | Drive v3 client (19.0; `extension_google_sign_in_as_googleapis_auth` dropped in T8: `DriveAuthClient` adds the token) | T8 |
 | `http` | The Drive client (1.6), Photos Picker REST | T8, T12 |
 | ~~`workmanager`~~ | Android background sync, dropped in T11 (§6.6) | — |
-| `url_launcher` | Open the Photos picker (6.3.3; Show in Finder is native, §3.5) | T12 |
+| `url_launcher` | Open the Photos picker (6.3.3) | T12 |
 | `crypto` | SHA-256 for record hashes (§5), in `sync_engine` | T5 |
 
 ---

@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/settings/app_settings.dart';
@@ -30,9 +29,6 @@ abstract interface class ExportDestination {
   /// Saves the JPEG [file] at [location]. Throws [GallerySaveException] for
   /// the gallery, [FileSystemException] for a file.
   Future<void> save(File file, String location);
-
-  /// Shows a saved file in the Finder, selected. Files only.
-  Future<void> reveal(String location);
 }
 
 /// The gallery album exports go to.
@@ -52,9 +48,6 @@ class GalleryExportDestination implements ExportDestination {
   @override
   Future<void> save(File file, String location) =>
       _gallery.save(file, album: galleryAlbum, fileName: location);
-
-  @override
-  Future<void> reveal(String location) async {}
 }
 
 /// Opens a save dialog: the path chosen, or null if cancelled.
@@ -87,13 +80,11 @@ class FileExportDestination implements ExportDestination {
     this._settings, {
     this._dialog = _fileSelectorDialog,
     String? picturesFolder,
-    this._finder = const MethodChannel('filbert/finder'),
   }) : _pictures = picturesFolder ?? _defaultPictures();
 
   final SettingsStore _settings;
   final SaveDialog _dialog;
   final String? _pictures;
-  final MethodChannel _finder;
 
   /// In the sandbox HOME is the app's container, whose Pictures links to
   /// the user's.
@@ -116,10 +107,6 @@ class FileExportDestination implements ExportDestination {
     await file.copy(location);
     await _settings.setExportFolder(File(location).parent.path);
   }
-
-  @override
-  Future<void> reveal(String location) =>
-      _finder.invokeMethod<void>('reveal', location);
 }
 
 /// The gallery where there is one, else a file.

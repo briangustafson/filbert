@@ -1,6 +1,5 @@
 import 'package:filbert/app/router.dart';
 import 'package:filbert/app/routes.dart';
-import 'package:filbert/features/projects/ui/delete_project.dart';
 import 'package:filbert/features/projects/ui/project_list_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,7 +98,7 @@ void main() {
     );
   });
 
-  testWidgets('long-press → Delete → confirm deletes, Undo restores', (
+  testWidgets('long-press → Delete → confirm deletes, with no snackbar', (
     tester,
   ) async {
     final p = projects.seed('Pears');
@@ -114,14 +113,8 @@ void main() {
 
     expect(projects.isDeleted(p.id), isTrue);
     expect(card('Pears'), findsNothing);
-    expect(find.text('Deleted “Pears”'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
-    await tester.pumpAndSettle();
-
-    expect(projects.isDeleted(p.id), isFalse);
-    expect(card('Pears'), findsOneWidget);
-    expect(projects.calls, ['delete ${p.id}', 'restore ${p.id}']);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(projects.calls, ['delete ${p.id}']);
   });
 
   testWidgets('cancelling the confirm dialog keeps the project', (
@@ -150,19 +143,5 @@ void main() {
 
     expect(find.byType(AlertDialog), findsNothing);
     expect(projects.calls, isEmpty);
-  });
-
-  testWidgets('undo snackbar goes away on its own', (tester) async {
-    projects.seed('Pears');
-    await pumpFilbertApp(tester, projects: projects);
-
-    await longPressAndDelete(tester, 'Pears');
-    await tester.tap(dialogButton('Delete'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SnackBar), findsOneWidget);
-
-    await tester.pump(projectUndoDuration);
-    await tester.pumpAndSettle();
-    expect(find.byType(SnackBar), findsNothing);
   });
 }

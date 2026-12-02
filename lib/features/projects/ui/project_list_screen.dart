@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/messages.dart';
 import '../../../app/routes.dart';
 import '../../../app/shortcuts.dart';
 import '../../photos/data/image_providers.dart';
@@ -104,16 +105,14 @@ class ProjectListScreen extends ConsumerWidget {
 
   /// Camera first: a project is created only once there's a photo for it.
   Future<void> _takePhoto(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final navigator = rootNavigator(context);
     try {
       final created = await ref
           .read(photoImportsProvider.notifier)
           .takePhotoForNewProject();
       if (created == null) return;
       if (created.result.added.isEmpty) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(failedMessage(created.result.failed))),
-        );
+        await showMessage(navigator, failedMessage(created.result.failed));
       } else if (context.mounted) {
         context.go(Routes.project(created.projectId));
         final next = await afterAddRoute(
@@ -125,9 +124,7 @@ class ProjectListScreen extends ConsumerWidget {
       }
     } on Exception catch (e) {
       debugPrint('Take photo failed: $e');
-      messenger.showSnackBar(
-        const SnackBar(content: Text("Couldn't open the camera.")),
-      );
+      await showMessage(navigator, "Couldn't open the camera.");
     }
   }
 }

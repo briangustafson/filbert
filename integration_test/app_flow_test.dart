@@ -34,7 +34,6 @@ import 'package:filbert/core/settings/app_settings.dart';
 import 'package:filbert/features/crop/corners_canvas.dart';
 import 'package:filbert/features/crop/crop_screen.dart';
 import 'package:filbert/features/photo_viewer/photo_screen.dart';
-import 'package:filbert/features/view_aids/ui/aid_toolbar.dart';
 import 'package:filbert/features/photos/data/image_repository.dart';
 import 'package:filbert/features/photos/data/photo_source.dart';
 import 'package:filbert/features/photos/domain/project_image.dart';
@@ -155,18 +154,9 @@ void main() {
     await _menu(tester, 'Revert to original');
     expect((await image()).edits.crop, isNull, reason: 'revert');
 
-    // A snackbar sits above the toolbar, and follows into Crop above its
-    // controls.
-    _phase('crop with a snackbar');
-    ScaffoldMessenger.of(tester.element(find.byType(PhotoScreen)))
-        .showSnackBar(const SnackBar(content: Text('Hello')));
-    await tester.pump(const Duration(seconds: 1)); // it slides in
-    _expectAbove(tester, find.byType(SnackBar), find.byType(AidToolbar));
+    _phase('back to Crop');
     await _menu(tester, 'Crop/rotate');
     await _pumpUntil(tester, find.byType(CropScreen));
-    await tester.pump(const Duration(seconds: 1));
-    _expectAbove(tester, find.byType(SnackBar), find.byType(Slider));
-    _expectAbove(tester, find.byType(SnackBar), find.byType(ChoiceChip).first);
 
     // Crop/rotate opens in Rectangle mode; Find canvas switches to Corners.
     _phase('find canvas from Crop/rotate');
@@ -241,7 +231,8 @@ void main() {
     await _tap(tester, find.byKey(const ValueKey('export-new-photo')));
     await _pumpUntil(
       tester,
-      find.text('Saved as a new photo.'),
+      find.byKey(const ValueKey('export-new-photo')),
+      gone: true,
       timeout: const Duration(seconds: 60),
     );
 
@@ -273,8 +264,7 @@ void main() {
     }
     expect(worst, lessThanOrEqualTo(8), reason: 'JPEG noise only');
 
-    _phase('M2 open it');
-    await _tap(tester, find.text('Open'));
+    _phase('M2 it is shown');
     await _pumpUntil(
       tester,
       find
@@ -422,13 +412,15 @@ class _SyntheticPhotoSource implements PhotoSource {
 
 /// Pumps frames until [finder] matches; work in isolates and drift streams
 /// doesn't keep `pumpAndSettle` busy, so it can return too early.
+/// Pumps until [finder] finds something, or with [gone] until it doesn't.
 Future<void> _pumpUntil(
   WidgetTester tester,
   Finder finder, {
+  bool gone = false,
   Duration timeout = const Duration(seconds: 30),
 }) async {
   final end = DateTime.now().add(timeout);
-  while (finder.evaluate().isEmpty) {
+  while (finder.evaluate().isEmpty != gone) {
     if (DateTime.now().isAfter(end)) {
       fail('Timed out waiting for $finder');
     }
@@ -473,11 +465,6 @@ void _expectNear(List<NormPoint> quad, List<(double, double)> truth) {
 }
 
 /// [upper]'s bottom is at or above [lower]'s top: nothing covered.
-void _expectAbove(WidgetTester tester, Finder upper, Finder lower) => expect(
-  tester.getRect(upper).bottom,
-  lessThanOrEqualTo(tester.getRect(lower).top),
-);
-
 /// One device in the sync flow: its own database and files, signed in, sync
 /// on, reaching [drive] through a network that can be switched off.
 class _Device {

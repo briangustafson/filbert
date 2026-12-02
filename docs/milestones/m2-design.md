@@ -94,8 +94,8 @@ Panels are compact (one or two rows) so most of the photo stays visible; on a na
 
 - Photo menu → **Export…** opens a bottom sheet:
   - **Include**: Grid · Gray, Values or Colors (whichever is on; one line) · Compare overlay. Each item appears only if that aid is on, preset to checked. With no aids on, the sheet shows no checklist.
-  - **Save to gallery**: renders and saves to the gallery album "Filbert"; snackbar "Saved to the gallery."
-  - **Save as new image**: renders and adds the result to the project as a new photo; as the newest photo it appears first in the grid (after the reference). Snackbar "Saved as a new photo" with **Open**.
+  - **Save to gallery**: renders and saves to the gallery album "Filbert"; the sheet closing says it's done (a snackbar "Saved to the gallery." until 2026-12).
+  - **Save as new image**: renders and adds the result to the project as a new photo; as the newest photo it appears first in the grid (after the reference). The photo screen then shows it (a snackbar with **Open** until 2026-12).
 - Rendering shows a progress indicator in the sheet (full-resolution renders take about a second); the sheet can't be dismissed mid-render (tapping outside and Back are refused; drag-to-close is off), and errors show in the sheet, with the buttons back to try again. A refused gallery permission adds a **Settings** button (T9).
 - The Compare item appears only when there is an overlay (not on the compare photo itself). Unchecking an item leaves it out (`ExportOptions.without`). With no aids on, the export is the plain edited photo at full size (`lib/features/export/ui/export_sheet.dart`).
 - Output: JPEG, quality 92, long edge capped at 6000 px (bounds memory for 48 MP photos; enough for a 24 in print at 250 dpi). Gallery file name: `<project name>-<yyyyMMdd-HHmmss>.jpg`, the name stripped of characters not allowed in file names.

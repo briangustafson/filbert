@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,7 @@ import '../features/photos/data/photo_imports.dart';
 import '../features/photos/data/photo_source.dart';
 import '../features/photos/ui/add_photos.dart';
 import '../features/view_aids/data/view_prefs_repository.dart';
+import 'messages.dart';
 import 'router.dart';
 import 'routes.dart';
 import 'shortcuts.dart';
@@ -23,7 +26,6 @@ class FilbertApp extends ConsumerStatefulWidget {
 }
 
 class _FilbertAppState extends ConsumerState<FilbertApp> {
-  final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -68,7 +70,16 @@ class _FilbertAppState extends ConsumerState<FilbertApp> {
       final recovered = await ref
           .read(photoImportsProvider.notifier)
           .recoverLostPhotos();
-      if (recovered != null) _announce(recovered);
+      // Added photos just appear in their project; failures are told.
+      final failed = recovered?.result.failed ?? 0;
+      final navigator = ref
+          .read(routerProvider)
+          .routerDelegate
+          .navigatorKey
+          .currentState;
+      if (failed > 0 && navigator != null) {
+        unawaited(showMessage(navigator, failedMessage(failed)));
+      }
     } on Exception catch (e) {
       debugPrint('Recovering lost photos failed: $e');
     }
@@ -79,27 +90,6 @@ class _FilbertAppState extends ConsumerState<FilbertApp> {
     }
   }
 
-  void _announce(ProjectPhotosResult recovered) {
-    final added = recovered.result.added.length;
-    _messenger.currentState?.showSnackBar(
-      added == 0
-          ? SnackBar(content: Text(failedMessage(recovered.result.failed)))
-          : SnackBar(
-              content: Text(
-                added == 1
-                    ? 'Added the photo you took.'
-                    : 'Added the $added photos you took.',
-              ),
-              action: SnackBarAction(
-                label: 'Open',
-                onPressed: () => ref
-                    .read(routerProvider)
-                    .go(Routes.project(recovered.projectId)),
-              ),
-            ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
@@ -107,7 +97,6 @@ class _FilbertAppState extends ConsumerState<FilbertApp> {
       theme: FilbertTheme.light,
       darkTheme: FilbertTheme.dark,
       themeMode: ThemeMode.system,
-      scaffoldMessengerKey: _messenger,
       routerConfig: ref.watch(routerProvider),
       // Shortcuts that work on every screen; ⌘W is the Mac menu's.
       builder: (context, child) => KeyBindings(

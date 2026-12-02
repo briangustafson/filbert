@@ -117,7 +117,7 @@ List<Widget> projectPhotoSlivers(
 }
 
 /// Delete (or Backspace) deletes the photo while its tile has keyboard
-/// focus, with Undo (m3-design §3.3).
+/// focus, after asking (m3-design §3.3).
 class _DeleteKey extends ConsumerWidget {
   const _DeleteKey({super.key, required this.image, required this.child});
 
@@ -126,8 +126,8 @@ class _DeleteKey extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    void delete() => deletePhotoWithUndo(
-      ScaffoldMessenger.of(context),
+    void delete() => confirmAndDeletePhoto(
+      context,
       ref.read(imageRepositoryProvider),
       image.id,
     );
