@@ -33,6 +33,14 @@ class FakeSettingsStore implements SettingsStore {
   @override
   Future<void> setExportFolder(String path) async => folder = path;
 
+  String? aiFolder;
+
+  @override
+  Future<String?> aiHandoffFolder() async => aiFolder;
+
+  @override
+  Future<void> setAiHandoffFolder(String path) async => aiFolder = path;
+
   void _set(AppSettings settings) {
     _settings = settings;
     _changes.add(settings);

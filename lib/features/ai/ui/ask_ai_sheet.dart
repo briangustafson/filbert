@@ -94,10 +94,13 @@ class _AskAiSheetState extends ConsumerState<AskAiSheet> {
   }
 
   /// Renders the previews, composes the text and hands it off (§5.1).
+  /// [anchor] is the button's rect, for the Mac's share menu. A hand-off
+  /// the user cancelled leaves the sheet open.
   Future<void> _send(
     AiTarget target,
     Project project,
     ProjectImage? reference,
+    Rect? anchor,
   ) async {
     setState(() {
       _busy = true;
@@ -124,18 +127,25 @@ class _AskAiSheetState extends ConsumerState<AskAiSheet> {
         startNotes: _withNotes ? project.startNotes : null,
         size: _withSize ? project.size : null,
       );
+      final bool started;
       try {
-        await ref
+        started = await ref
             .read(aiProviderProvider)
             .send(
               AiRequest(text: text, images: images),
               target: target,
+              anchor: anchor,
             );
       } on Object catch (e) {
         debugPrint('Ask AI: hand-off failed: $e');
         throw const _SendError("Couldn't hand this off.");
       }
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      if (started) {
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() => _busy = false);
+      }
     } on _SendError catch (e) {
       if (mounted) {
         setState(() {
@@ -274,17 +284,29 @@ class _AskAiSheetState extends ConsumerState<AskAiSheet> {
                 if (_error case final error?) _ErrorRow(message: error),
                 for (final (i, target) in targets.indexed) ...[
                   if (i > 0) const SizedBox(height: 8),
-                  _sendButton(
-                    target,
-                    primary: i == 0,
-                    onPressed: ready
-                        ? () => _send(target, project, reference)
-                        : null,
+                  Builder(
+                    builder: (button) => _sendButton(
+                      target,
+                      primary: i == 0,
+                      onPressed: ready
+                          ? () => _send(
+                              target,
+                              project,
+                              reference,
+                              _globalRect(button),
+                            )
+                          : null,
+                    ),
                   ),
                 ],
                 const SizedBox(height: 8),
                 Text(
-                  'The prompt is also copied, in case the app leaves it out.',
+                  targets.contains(AiTarget.claude)
+                      ? 'Open Claude fills in the prompt: press ⌘V there to '
+                            'add the photos. Share… and Open ChatGPT copy the '
+                            'prompt.'
+                      : 'The prompt is also copied, in case the app leaves '
+                            'it out.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -296,6 +318,13 @@ class _AskAiSheetState extends ConsumerState<AskAiSheet> {
         ),
       ),
     );
+  }
+
+  static Rect? _globalRect(BuildContext context) {
+    final box = context.findRenderObject() as RenderBox?;
+    return box == null || !box.hasSize
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
   }
 
   Widget _tile(Prompt prompt, {bool editable = false}) {

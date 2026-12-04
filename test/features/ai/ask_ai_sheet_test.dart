@@ -287,6 +287,29 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets("the button's rect goes with the send", (tester) async {
+        final photo = images.seed(projectId);
+        await open(tester, photo);
+        await tester.ensureVisible(share);
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(share);
+        await tester.tap(share);
+        await tester.pumpAndSettle();
+        expect(ai.anchors.single, rect);
+      });
+
+      testWidgets('a cancelled hand-off keeps the sheet open', (tester) async {
+        final photo = images.seed(projectId);
+        await open(tester, photo);
+        ai.cancel = true;
+        await tap(tester, share);
+        expect(find.text('Ask AI'), findsOneWidget, reason: 'still open');
+        expect(find.text("Couldn't hand this off."), findsNothing);
+        expect(tester.widget<FilledButton>(share).onPressed, isNotNull);
+        await tap(tester, share);
+        expect(ai.sent, hasLength(1));
+      });
+
       if (desktop) {
         testWidgets('Open Claude and Open ChatGPT send to their target', (
           tester,

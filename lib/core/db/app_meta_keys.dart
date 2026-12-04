@@ -27,4 +27,7 @@ abstract final class AppMetaKeys {
 
   /// The folder of the last Save to file… (m3-design §3.5).
   static const exportFolder = 'export_folder';
+
+  /// The folder Open ChatGPT last saved photos to (m4-design §5.3).
+  static const aiHandoffFolder = 'ai_handoff_folder';
 }

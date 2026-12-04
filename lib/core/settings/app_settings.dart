@@ -67,6 +67,12 @@ abstract interface class SettingsStore {
   Future<String?> exportFolder();
 
   Future<void> setExportFolder(String path);
+
+  /// The folder the Mac's Open ChatGPT last saved photos to (m4-design
+  /// §5.3); null before the first.
+  Future<String?> aiHandoffFolder();
+
+  Future<void> setAiHandoffFolder(String path);
 }
 
 class DriftSettingsStore implements SettingsStore {
@@ -97,15 +103,22 @@ class DriftSettingsStore implements SettingsStore {
       _put(AppMetaKeys.units, value.code);
 
   @override
-  Future<String?> exportFolder() async =>
-      (await (_db.select(_db.appMeta)
-                ..where((m) => m.key.equals(AppMetaKeys.exportFolder)))
-              .getSingleOrNull())
-          ?.value;
+  Future<String?> exportFolder() => _get(AppMetaKeys.exportFolder);
 
   @override
   Future<void> setExportFolder(String path) =>
       _put(AppMetaKeys.exportFolder, path);
+
+  @override
+  Future<String?> aiHandoffFolder() => _get(AppMetaKeys.aiHandoffFolder);
+
+  @override
+  Future<void> setAiHandoffFolder(String path) =>
+      _put(AppMetaKeys.aiHandoffFolder, path);
+
+  Future<String?> _get(String key) async => (await (_db.select(
+    _db.appMeta,
+  )..where((m) => m.key.equals(key))).getSingleOrNull())?.value;
 
   Future<void> _put(String key, String value) => _db
       .into(_db.appMeta)
