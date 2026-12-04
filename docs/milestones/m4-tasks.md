@@ -40,10 +40,11 @@ Nothing to set up. For the manual checks in T5 and T6: the Claude and ChatGPT ap
   - Depends on: T4
   - *Result:* `share_plus` 13.3.1. `HandoffAiProvider` (`lib/features/ai/data/handoff_ai_provider.dart`) behind `AiHandoffPlatform` (clipboard, `SharePlus`): copies the previews to `exports/ai-<time>/filbert-N.jpg`, copies the text, shares images and text. Cleared at launch with the exports. Replaces T4's clipboard-only stand-in; the Mac offers Share… only until T6. 5 provider tests; 837 pass. Checked on the emulator: the share sheet shows the photo and the full prompt. Checked by Brian on his phone: the Claude app receives the photos but not the text, which is pasted from the clipboard.
 
-- [ ] **T6 — Hand-off on the Mac**
+- [x] **T6 — Hand-off on the Mac**
   - Share… through the share menu; Open Claude / Open ChatGPT with the folder dialog and the browser (§5.3); record whether the AI apps appear in the share menu (§9).
   - *Done when:* tests with the platform calls faked; checked by you in the Mac app.
   - Depends on: T5
+  - *Result:* On the Mac, `HandoffAiProvider` offers Share…, Open Claude and Open ChatGPT. Share… opens the share menu at the button (`send` gains `anchor`); the Claude Mac app doesn't appear in it (§9). Open Claude puts the photos on the clipboard as files (native `filbert/clipboard` channel in `MainFlutterWindow.swift`) and opens `claude.ai/new?q=<prompt>`, which waits; one ⌘V attaches the photos. Tried first: photos and text on the clipboard together, but the browser drops the text. Open ChatGPT's `?q=` sends at once, so it saves the photos to a folder picked each time (starting in the last, app_meta `ai_handoff_folder`, or Downloads), over the last hand-off's, and copies the prompt; cancelling keeps the sheet open (`send` returns false). The Mac's line under the buttons says to press ⌘V on claude.ai. 846 tests pass. Checked by Brian in the Mac app: Share…, Open Claude and Open ChatGPT all work.
 
 - [ ] **T7 — M4 flow and wrap-up**
   - M4 flow in `app_flow_test.dart` (§7); exit criteria checked by you on the phone and the Mac; docs updated with what was built.

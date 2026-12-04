@@ -1,11 +1,13 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:filbert/features/ai/data/prompt_repository.dart';
 import 'package:filbert/features/ai/domain/ai_provider.dart';
 import 'package:filbert/features/ai/domain/ai_request.dart';
 import 'package:filbert/features/ai/domain/prompt.dart';
 
-/// Records what's sent; [fail] makes the next send throw.
+/// Records what's sent and the button [anchors]; [fail] makes the next send
+/// throw, [cancel] makes it return false (the user cancelled).
 class FakeAiProvider implements AiProvider {
   FakeAiProvider({this.targets = const [AiTarget.share]});
 
@@ -13,15 +15,27 @@ class FakeAiProvider implements AiProvider {
   final List<AiTarget> targets;
 
   final sent = <(AiRequest, AiTarget)>[];
+  final anchors = <Rect?>[];
   var fail = false;
+  var cancel = false;
 
   @override
-  Future<void> send(AiRequest request, {required AiTarget target}) async {
+  Future<bool> send(
+    AiRequest request, {
+    required AiTarget target,
+    Rect? anchor,
+  }) async {
     if (fail) {
       fail = false;
       throw StateError('hand-off failed');
     }
+    if (cancel) {
+      cancel = false;
+      return false;
+    }
     sent.add((request, target));
+    anchors.add(anchor);
+    return true;
   }
 }
 

@@ -67,7 +67,7 @@ The photo screen's menu gains **Ask AI…** (after Export…). It opens a sheet 
 1. **Prompt list:** built-ins first, then **My prompts** (alphabetical), each a one-line title. Tapping one selects it and fills the text box. The first built-in is selected when the sheet opens.
 2. **Text box:** the selected prompt's text, editable (multi-line, grows to ~6 lines, then scrolls). A **Save as my prompt** button appears once the text differs from the selected prompt; it asks for a title (prefilled from the selected prompt's) and adds a new own prompt.
 3. **Include:** checkboxes for *Reference photo*, *Start notes*, *Size* (§3.2), each shown only when it applies.
-4. **Send** (Android: **Share…**; Mac: **Share…**, **Open Claude**, **Open ChatGPT**). Under it, one line: "The prompt is also copied, in case the app leaves it out."
+4. **Send** (Android: **Share…**; Mac: **Share…**, **Open Claude**, **Open ChatGPT**). Under it, one line: "The prompt is also copied, in case the app leaves it out." (the Mac's line is in §5.3).
 
 Editing an own prompt (proposal 2) opens a small dialog with Title and Text, Save and Delete. Deleting asks first (engineering guidelines).
 
@@ -159,8 +159,10 @@ A new record kind in `packages/sync_engine`: JSON `kind` `prompt`, file name `pr
 
 ### 5.3 macOS
 
-- **Share…** opens the system share menu (`share_plus`, `NSSharingServicePicker`) with the images and text, anchored to the button. What it lists depends on the apps installed; whether the Claude and ChatGPT Mac apps appear there is checked in the Mac task, and the result recorded here.
-- **Open Claude** / **Open ChatGPT**: a folder dialog (`file_selector`'s `getDirectoryPath`, already in the app) picks where the images are saved (remembered, like the export folder); then `url_launcher` opens `https://claude.ai/new` or `https://chatgpt.com/`, and the Finder is not opened. The prompt is on the clipboard, and the line under the buttons says where the images went.
+- **Share…** opens the system share menu (`share_plus`, `NSSharingServicePicker`) with the images and text, anchored to the button. What it lists depends on the apps installed. Checked in T6: with the Claude Mac app installed, it does not appear in the menu (AirDrop, Mail, Messages, Photos, Reminders did), so on the Mac the AI hand-off is Open Claude / Open ChatGPT.
+- **Open Claude**: the photos go on the clipboard as files (the Mac runner's `filbert/clipboard` channel, `NSPasteboard`) and `url_launcher` opens `https://claude.ai/new?q=<prompt>`, which fills in the prompt without sending it; the user presses ⌘V to attach the photos, then Send. The line under the buttons says so. Tried in T6: one paste attaches both photos on claude.ai and chatgpt.com, but text on the clipboard with them is dropped, hence the link.
+- **Open ChatGPT**: chatgpt.com's `?q=` sends at once, before the photos could be added, so a folder dialog (`file_selector`'s `getDirectoryPath`) picks where the photos are saved, every time: the sandbox only lets Filbert write to a folder picked in this session, and keeping it across launches would need security-scoped bookmarks. It starts in the last folder used (app_meta `ai_handoff_folder`), or Downloads. The photos are saved as `filbert-1.jpg`, `filbert-2.jpg` over the last hand-off's (a higher number left by a bigger one is removed), the prompt is copied, and `https://chatgpt.com/` opens; the Finder is not opened. Cancelling the dialog sends nothing and leaves the sheet open.
+- On the Mac the line under the buttons reads "Open Claude fills in the prompt: press ⌘V there to add the photos. Share… and Open ChatGPT copy the prompt." (decided in T6).
 
 ---
 
@@ -171,7 +173,7 @@ A new record kind in `packages/sync_engine`: JSON `kind` `prompt`, file name `pr
 | `PromptRepository` | Own prompts (§4.3) |
 | `AiPromptComposer` | The text sent (§4.2); pure |
 | `AiRequest` | Text plus image files, in order |
-| `AiProvider` / `HandoffAiProvider` | `targets` (the platform's: share on Android; share, Claude, ChatGPT on the Mac) and `send(AiRequest, {target})`: copies the text, then shares or opens the browser (§5). A later `ApiKeyAiProvider` would return an answer instead (HLD §8.3) |
+| `AiProvider` / `HandoffAiProvider` | `targets` (the platform's: share on Android; share, Claude, ChatGPT on the Mac) and `send(AiRequest, {target, anchor})`: copies the text and shares (the Mac's menu points at the button's `anchor`), or on the Mac copies the photos and opens claude.ai with the prompt, or saves them to a folder and opens chatgpt.com (§5.3); false if the user cancelled the folder dialog. A later `ApiKeyAiProvider` would return an answer instead (HLD §8.3) |
 
 All behind providers, overridden by fakes in widget tests (engineering guidelines, Testing).
 
@@ -204,5 +206,5 @@ All behind providers, overridden by fakes in widget tests (engineering guideline
 
 | Item | When |
 |---|---|
-| Do the Claude and ChatGPT Mac apps appear in the macOS share menu? | T6 |
+| ~~Do the Claude and ChatGPT Mac apps appear in the macOS share menu?~~ The Claude app doesn't (§5.3) | T6 |
 | Later ideas: paste the AI's answer into the project (with M7's notebook); viewing aids on sent photos; remember the include choices; several progress photos in one ask; an API-key mode (HLD §12) | After M4 |
