@@ -1,6 +1,6 @@
 // End-to-end flows on an Android emulator (m1-design §8, m2-design §7,
 // m3-design §12): M1's photo editing, M2's viewing aids and export, and
-// M3's sync between two devices.
+// M3's sync between two devices, M4's Ask AI (m4-design §7).
 //
 //   flutter test integration_test -d emulator-5554
 //   flutter test integration_test -d macos
@@ -10,8 +10,9 @@
 //
 // Everything is real (database, files, rendering, OpenCV detection) except
 // the system photo picker, which a test can't drive: a fake hands over a
-// generated photo of a canvas. The sync flow also fakes Google: sign-in,
-// and Drive as an in-memory store both devices share. The database is in memory and files go to a
+// generated photo of a canvas. The sync flows also fake Google: sign-in,
+// and Drive as an in-memory store both devices share. Ask AI records the
+// hand-off's platform calls (share sheet, clipboard) instead of making them. The database is in memory and files go to a
 // temp folder, so the test itself never reads or writes the app's own data.
 // Both flows are in one file so CI builds the app once.
 
@@ -25,6 +26,12 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:filbert/app/app.dart';
 import 'package:filbert/app/router.dart';
+import 'package:filbert/app/routes.dart';
+import 'package:filbert/features/ai/data/ai_providers.dart';
+import 'package:filbert/features/ai/data/handoff_ai_provider.dart';
+import 'package:filbert/features/ai/domain/ai_prompt_composer.dart';
+import 'package:filbert/features/ai/domain/builtin_prompts.dart';
+import 'package:filbert/features/photo_viewer/photo_files.dart';
 import 'package:filbert/core/clock/clock.dart';
 import 'package:filbert/core/db/app_database.dart';
 import 'package:filbert/core/device/device_info.dart';
@@ -343,6 +350,133 @@ void main() {
     }
     _phase('M3 done');
   });
+
+  testWidgets('M4: Ask AI about a photo with the reference; a prompt saved '
+      'on the phone is used on the Mac after sync', (tester) async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final drive = FakeRemoteStore();
+    final phone = await _device('Pixel', drive);
+    final mac = await _device('Studio Mac', drive);
+
+    _phase('M4 the phone: a project with a reference and a painting');
+    await _show(tester, phone);
+    final projectId = await _newProject(tester, phone.container);
+    await phone.addPhoto(projectId);
+    await phone.addPhoto(projectId);
+    final [reference, painting] = await phone.photos(projectId);
+    _go(phone, Routes.photo(projectId, reference.id));
+    await _menu(tester, 'Set as reference');
+    await _waitFor(
+      () async =>
+          (await phone.project(projectId))?.referenceImageId == reference.id,
+    );
+
+    _phase('M4 the phone: Ask AI, edit Check values, save it as my own');
+    // Through the project, as a tap would: going from one photo's route to
+    // another's keeps the photo screen on its first page.
+    _go(phone, Routes.project(projectId));
+    await _pumpUntil(tester, find.text('Add photo'));
+    _go(phone, Routes.photo(projectId, painting.id));
+    await _menu(tester, 'Ask AI…');
+    await _tap(tester, find.byKey(const ValueKey('ai-prompt-builtin:values')));
+    final includeReference = find.byKey(const ValueKey('ai-include-reference'));
+    expect(tester.widget<CheckboxListTile>(includeReference).value, isTrue);
+    const edited = 'Are my darks dark enough?';
+    expect(builtInPrompts[1].title, 'Check values');
+    await tester.enterText(find.byKey(const ValueKey('ai-text')), edited);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('ai-save-prompt')));
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-prompt-title')),
+      'Values check',
+    );
+    await _tap(tester, find.text('Save'));
+    await _pumpUntil(tester, find.text('My prompts'));
+
+    _phase('M4 the phone: Share… hands over both photos and the text');
+    await _tap(tester, find.byKey(const ValueKey('ai-send-share')));
+    await _pumpUntil(tester, find.text('Ask AI'), gone: true);
+    final project = (await phone.project(projectId))!;
+    final shared = phone.handoff.shares.single;
+    expect(
+      shared.text,
+      AiPromptComposer.compose(
+        text: edited,
+        photoIsReference: false,
+        withReference: true,
+        startNotes: project.startNotes,
+        size: project.size,
+      ),
+    );
+    expect(phone.handoff.copied.single, shared.text);
+    expect(shared.files.map((f) => f.uri.pathSegments.last), [
+      'filbert-1.jpg',
+      'filbert-2.jpg',
+    ]);
+    for (final (i, image) in [painting, reference].indexed) {
+      final preview = await phone.container.read(
+        previewFileProvider(image).future,
+      );
+      expect(
+        shared.bytes[i],
+        await preview.readAsBytes(),
+        reason: 'the painting first, then the reference',
+      );
+    }
+
+    _phase('M4 sync: the prompt reaches the Mac');
+    await phone.sync();
+    await _show(tester, mac);
+    await mac.sync();
+    await mac.originalsArrive(projectId, 2);
+    _go(mac, Routes.photo(projectId, painting.id));
+    await _menu(tester, 'Ask AI…');
+    await _tap(tester, find.text('Values check'));
+    await _tap(tester, find.byKey(const ValueKey('ai-send-share')));
+    await _pumpUntil(tester, find.text('Ask AI'), gone: true);
+    expect(
+      mac.handoff.shares.single.text,
+      startsWith('$edited\n\nThe first image is my painting.'),
+    );
+    expect(mac.handoff.shares.single.files, hasLength(2));
+    _phase('M4 done');
+  });
+}
+
+/// Opens [location] in [device]'s app, as a tap would.
+void _go(_Device device, String location) =>
+    device.container.read(routerProvider).go(location);
+
+/// What one share sheet was handed; [bytes] read at once, as the other app
+/// would.
+typedef _Share = ({List<File> files, List<Uint8List> bytes, String text});
+
+/// Records the hand-off's platform calls instead of making them.
+class _RecordingHandoff implements AiHandoffPlatform {
+  final copied = <String>[];
+  final shares = <_Share>[];
+
+  @override
+  Future<void> copyText(String text) async => copied.add(text);
+
+  @override
+  Future<void> share(List<File> files, String text, {ui.Rect? anchor}) async =>
+      shares.add((
+        files: files,
+        bytes: [for (final f in files) f.readAsBytesSync()],
+        text: text,
+      ));
+
+  @override
+  Future<void> copyFiles(List<File> files) async =>
+      fail('Open Claude is not in the flow');
+
+  @override
+  Future<String?> chooseFolder({String? initial}) async =>
+      fail('Open ChatGPT is not in the flow');
+
+  @override
+  Future<void> openUrl(Uri url) async => fail('no browser in the flow');
 }
 
 /// Taps the aid toolbar's [name] button, first showing the chrome if it
@@ -468,9 +602,17 @@ void _expectNear(List<NormPoint> quad, List<(double, double)> truth) {
 /// One device in the sync flow: its own database and files, signed in, sync
 /// on, reaching [drive] through a network that can be switched off.
 class _Device {
-  _Device._(this.name, this.container, this.db, this.files, this._network);
+  _Device._(
+    this.name,
+    this.container,
+    this.db,
+    this.files,
+    this._network,
+    this.handoff,
+  );
 
   final String name;
+  final _RecordingHandoff handoff;
   final ProviderContainer container;
   final AppDatabase db;
   final FileStore files;
@@ -533,6 +675,7 @@ Future<_Device> _device(String name, FakeRemoteStore drive) async {
     cacheDir: Directory('${root.path}/cache'),
   );
   final network = _Network(drive);
+  final handoff = _RecordingHandoff();
   final container = ProviderContainer(
     overrides: [
       databaseProvider.overrideWithValue(db),
@@ -548,12 +691,20 @@ Future<_Device> _device(String name, FakeRemoteStore drive) async {
         FakeAuthService()..signedIn = const AuthAccount('painter@example.com'),
       ),
       remoteStoreProvider.overrideWithValue(network),
+      aiProviderProvider.overrideWithValue(
+        HandoffAiProvider(
+          files: files,
+          clock: const SystemClock(),
+          settings: DriftSettingsStore(db),
+          platform: handoff,
+        ),
+      ),
     ],
   );
   addTearDown(container.dispose);
   // Kept running while the other device is on screen, as on a real one.
   container.listen(syncControllerProvider, (_, _) {});
-  return _Device._(name, container, db, files, network);
+  return _Device._(name, container, db, files, network, handoff);
 }
 
 /// Shows [device]'s app.

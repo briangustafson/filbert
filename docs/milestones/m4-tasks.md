@@ -46,10 +46,11 @@ Nothing to set up. For the manual checks in T5 and T6: the Claude and ChatGPT ap
   - Depends on: T5
   - *Result:* On the Mac, `HandoffAiProvider` offers Share…, Open Claude and Open ChatGPT. Share… opens the share menu at the button (`send` gains `anchor`); the Claude Mac app doesn't appear in it (§9). Open Claude puts the photos on the clipboard as files (native `filbert/clipboard` channel in `MainFlutterWindow.swift`) and opens `claude.ai/new?q=<prompt>`, which waits; one ⌘V attaches the photos. Tried first: photos and text on the clipboard together, but the browser drops the text. Open ChatGPT's `?q=` sends at once, so it saves the photos to a folder picked each time (starting in the last, app_meta `ai_handoff_folder`, or Downloads), over the last hand-off's, and copies the prompt; cancelling keeps the sheet open (`send` returns false). The Mac's line under the buttons says to press ⌘V on claude.ai. 846 tests pass. Checked by Brian in the Mac app: Share…, Open Claude and Open ChatGPT all work.
 
-- [ ] **T7 — M4 flow and wrap-up**
+- [x] **T7 — M4 flow and wrap-up**
   - M4 flow in `app_flow_test.dart` (§7); exit criteria checked by you on the phone and the Mac; docs updated with what was built.
   - *Done when:* all flows pass on the emulator and on macOS; the exit criteria hold.
   - Depends on: T3, T6
+  - *Result:* The M4 flow runs two devices on a fake Drive with the real `HandoffAiProvider` and its platform calls recorded. The phone sets a reference, asks about the painting with an edited *Check values* saved as "Values check", and shares the composed text with `filbert-1.jpg` (painting) and `filbert-2.jpg` (reference), byte for byte the previews. After sync, the Mac finds "Values check" and sends it. Found on the way: `router.go` from one photo to another keeps the photo screen on its first page, so the flow goes through the project screen, as a user does. All four flows pass on the emulator and on macOS; 846 unit tests pass. Docs: HLD §8.3 (hand-off as built), §11 M4 built, §12 adds "remember the include choices"; m4-design status, §7 and §9. Checked by Brian with real Drive: a prompt saved on his phone appears in Ask AI on the Mac after sync, and sends from there.
 
 ## Notes and later ideas
 

@@ -1,6 +1,6 @@
 # M4 Detailed Design — Ask AI (hand-off)
 
-Status: Agreed (2026-12-02); implementation not started.
+Status: Implemented (2026-12-04); agreed 2026-12-02.
 Parent docs: [high-level-design.md](../high-level-design.md) · [engineering-guidelines.md](../engineering-guidelines.md) · [m1-design.md](m1-design.md) · [m2-design.md](m2-design.md) · [m3-design.md](m3-design.md)
 
 M4 lets the painter ask an AI about a photo: pick a built-in prompt or one of their own, choose what goes with it, and hand the photo and prompt to the Claude or ChatGPT app (or any other) through the share sheet. Filbert never talks to an AI itself; answers stay in the AI app. Android and macOS, in one phase.
@@ -188,7 +188,7 @@ All behind providers, overridden by fakes in widget tests (engineering guideline
 | Sync | Round trip of the `prompt` kind in `RecordCodec`; the shared multi-device scenarios gain prompt cases (created on one device, edited on both offline → newest wins, deleted vs edited) |
 | Sheet | Widget tests with a fake `AiProvider`: defaults, include visibility, editing and saving a prompt, edit and delete, what `send` receives |
 | Hand-off | `HandoffAiProvider` with the share and URL calls behind a small platform interface, faked; a manual check on Brian's phone with the Claude and ChatGPT apps (the emulator has neither), and on the Mac |
-| Integration | `app_flow_test.dart` gains an M4 flow: open a photo, Ask AI with the reference, check the request the fake provider got; a prompt saved on one device reaches the other through the fake remote |
+| Integration | `app_flow_test.dart` gains an M4 flow: open a photo, Ask AI with the reference, check what the hand-off got; a prompt saved on one device reaches the other through the fake remote. Built as one two-device flow with the real `HandoffAiProvider` and its platform calls recorded, so it checks the files and text that leave Filbert (T7) |
 
 ---
 
@@ -207,4 +207,4 @@ All behind providers, overridden by fakes in widget tests (engineering guideline
 | Item | When |
 |---|---|
 | ~~Do the Claude and ChatGPT Mac apps appear in the macOS share menu?~~ The Claude app doesn't (§5.3) | T6 |
-| Later ideas: paste the AI's answer into the project (with M7's notebook); viewing aids on sent photos; remember the include choices; several progress photos in one ask; an API-key mode (HLD §12) | After M4 |
+| ~~Later ideas~~ Carried to HLD §12: paste the AI's answer into the project (with M7's notebook); viewing aids on sent photos; remember the include choices; several progress photos in one ask; an API-key mode | After M4 |
