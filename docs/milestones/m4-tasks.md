@@ -52,6 +52,11 @@ Nothing to set up. For the manual checks in T5 and T6: the Claude and ChatGPT ap
   - Depends on: T3, T6
   - *Result:* The M4 flow runs two devices on a fake Drive with the real `HandoffAiProvider` and its platform calls recorded. The phone sets a reference, asks about the painting with an edited *Check values* saved as "Values check", and shares the composed text with `filbert-1.jpg` (painting) and `filbert-2.jpg` (reference), byte for byte the previews. After sync, the Mac finds "Values check" and sends it. Found on the way: `router.go` from one photo to another keeps the photo screen on its first page, so the flow goes through the project screen, as a user does. All four flows pass on the emulator and on macOS; 846 unit tests pass. Docs: HLD §8.3 (hand-off as built), §11 M4 built, §12 adds "remember the include choices"; m4-design status, §7 and §9. Checked by Brian with real Drive: a prompt saved on his phone appears in Ask AI on the Mac after sync, and sends from there.
 
+## Fixes after M4
+
+- [x] **Exports like camera photos** (2026-12-05; Brian asked after M4)
+  - *Result:* Save to gallery on Android saves to DCIM/Camera through MediaStore (`filbert/gallery` channel in `MainActivity.kt`; Android 7–9 copy and scan, with storage permission through `gal`), so exports show in Google Photos' timeline and are backed up; was `gal` into Pictures/Filbert. Exports are full resolution (8192 px limit; were read at ≤ 4096 px and stretched to 6000), JPEG quality 95 (was 92), with the original's capture time, camera, lens and exposure in their EXIF, upright, without GPS or the original's thumbnail (`exif_writer.dart`, `export_exif.dart`). m2-design §3.5, §5.4 (new benchmark: a 48 MP export peaks at ≈ 660 MB, 5–12 s on the emulator), §5.5. 864 unit tests pass; all four flows pass on the emulator and macOS; the M2 flow checks the export's EXIF. Checked on the emulator (Android 15): saved to DCIM/Camera with the date taken from the EXIF, a repeated name numbered. Brian checked on his Pixel (2026-12-06): an export shows in the Google Photos timeline at the original's date. Android 7–9 not run.
+
 ## Notes and later ideas
 
 (Add ideas that come up during M4 but belong to a later milestone here, rather than building them now.)

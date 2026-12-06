@@ -103,7 +103,7 @@ The sync engine and canvas detector are separate packages so they can be tested 
 
 ### 3.3 Key packages (to be validated per milestone)
 
-`flutter_riverpod`, `riverpod_generator`, `drift`, `drift_flutter`, `go_router`, `camera` / `image_picker`, `file_picker`, `desktop_drop` (macOS), `google_sign_in`, `googleapis` (Drive v3), `http` (Photos Picker REST), `share_plus`, `gal` (save to gallery, M2), `printing`, `pdf`, `dartcv4`, `image`, `path_provider`, `workmanager` (Android background sync), `uuid`.
+`flutter_riverpod`, `riverpod_generator`, `drift`, `drift_flutter`, `go_router`, `camera` / `image_picker`, `file_picker`, `desktop_drop` (macOS), `google_sign_in`, `googleapis` (Drive v3), `http` (Photos Picker REST), `share_plus`, `gal` (save to gallery on iOS; Android saves to DCIM/Camera through MediaStore, m2-design §5.5), `printing`, `pdf`, `dartcv4`, `image`, `path_provider`, `workmanager` (Android background sync), `uuid`.
 
 ---
 

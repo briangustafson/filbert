@@ -20,13 +20,12 @@ void main() {
     return container.read(exportDestinationProvider);
   }
 
-  test('with a gallery (Android), exports go to its Filbert album', () async {
+  test('with a gallery (Android), exports go to it', () async {
     final gallery = FakeGallerySaver();
     final destination = destinationWith(gallery);
     expect(destination.kind, ExportDestinationKind.gallery);
     expect(await destination.chooseLocation('a.jpg'), 'a.jpg');
     await destination.save(fixtureImage('no_exif.jpg'), 'a.jpg');
-    expect(gallery.saved.single.album, 'Filbert');
     expect(gallery.saved.single.fileName, 'a.jpg');
   });
 

@@ -15,8 +15,9 @@ import '../../view_aids/domain/grid_layout.dart';
 /// edited view ─▶ tone ─▶ compare mix ─▶ grid ─▶ JPEG
 /// ```
 
-/// JPEG quality of exports (higher than previews: these are kept).
-const exportJpegQuality = 92;
+/// JPEG quality of exports (higher than previews: these are kept; 95 looks
+/// the same as the original, m2-design §3.5).
+const exportJpegQuality = 95;
 
 /// One photo's edited view rendered by [plan] from its decoded [rgba]
 /// pixels, stretched to [size] (width, height) if given, with [tone]

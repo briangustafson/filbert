@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -11,13 +12,8 @@ abstract interface class GallerySaver {
   /// saves to a file instead (m3-design §3.5, T4).
   bool get available;
 
-  /// Saves the JPEG [file] in [album] as [fileName]. Throws
-  /// [GallerySaveException].
-  Future<void> save(
-    File file, {
-    required String album,
-    required String fileName,
-  });
+  /// Saves the JPEG [file] as [fileName]. Throws [GallerySaveException].
+  Future<void> save(File file, {required String fileName});
 }
 
 enum GallerySaveFailure { permissionDenied, notEnoughSpace, other }
@@ -32,20 +28,60 @@ class GallerySaveException implements Exception {
   String toString() => 'GallerySaveException(${failure.name}, $detail)';
 }
 
-/// [GallerySaver] with the `gal` package. Android 10 and later need no
-/// permission; on 7–10 `gal` asks for storage access the first time.
+/// Android: saves into the camera's folder, DCIM/Camera, through the
+/// runner's `filbert/gallery` channel (`MainActivity.kt`), so an export
+/// shows in Google Photos' timeline and is backed up like a photo the
+/// camera took (m2-design §5.5). Android 10 and later need no permission;
+/// on 7–9 storage access is asked for (through `gal`) the first time.
+class CameraFolderGallerySaver implements GallerySaver {
+  const CameraFolderGallerySaver({
+    this._channel = const MethodChannel('filbert/gallery'),
+    this._ensurePermission = _galPermission,
+  });
+
+  final MethodChannel _channel;
+
+  /// Whether saving is allowed, asking if needed.
+  final Future<bool> Function() _ensurePermission;
+
+  static Future<bool> _galPermission() async =>
+      await Gal.hasPermission() || await Gal.requestPermission();
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<void> save(File file, {required String fileName}) async {
+    if (!await _ensurePermission()) {
+      throw const GallerySaveException(GallerySaveFailure.permissionDenied);
+    }
+    try {
+      await _channel.invokeMethod<void>('saveToCamera', {
+        'path': file.path,
+        'name': fileName,
+      });
+    } on PlatformException catch (e) {
+      throw GallerySaveException(switch (e.code) {
+        'permission' => GallerySaveFailure.permissionDenied,
+        'no_space' => GallerySaveFailure.notEnoughSpace,
+        _ => GallerySaveFailure.other,
+      }, e);
+    }
+  }
+}
+
+/// [GallerySaver] with the `gal` package, into a "Filbert" album; for iOS
+/// (M7). Not used on Android, where `gal` can only save under Pictures.
 class GalGallerySaver implements GallerySaver {
   const GalGallerySaver();
 
-  @override
-  bool get available => Platform.isAndroid || Platform.isIOS;
+  static const _album = 'Filbert';
 
   @override
-  Future<void> save(
-    File file, {
-    required String album,
-    required String fileName,
-  }) async {
+  bool get available => Platform.isIOS;
+
+  @override
+  Future<void> save(File file, {required String fileName}) async {
     // The gallery takes the name from the file, so save a copy named so.
     final dir = await Directory.systemTemp.createTemp('gallery');
     try {
@@ -54,7 +90,7 @@ class GalGallerySaver implements GallerySaver {
           !await Gal.requestPermission(toAlbum: true)) {
         throw const GallerySaveException(GallerySaveFailure.permissionDenied);
       }
-      await Gal.putImage(named.path, album: album);
+      await Gal.putImage(named.path, album: _album);
     } on GalException catch (e) {
       throw GallerySaveException(switch (e.type) {
         GalExceptionType.permissionDenied =>
@@ -69,4 +105,6 @@ class GalGallerySaver implements GallerySaver {
 }
 
 @Riverpod(keepAlive: true)
-GallerySaver gallerySaver(Ref ref) => const GalGallerySaver();
+GallerySaver gallerySaver(Ref ref) => Platform.isAndroid
+    ? const CameraFolderGallerySaver()
+    : const GalGallerySaver();

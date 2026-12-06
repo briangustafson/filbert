@@ -210,15 +210,17 @@ Future<Uint8List> _renderInIsolate(Uint8List rgba, RenderPlan plan) {
 }
 
 /// Decodes [encoded] with the platform decoder at the size [edits] need for
-/// an output of at most [maxLongEdge], returning RGBA pixels and the plan.
+/// an output of at most [maxLongEdge], but at most [maxDecodeLongEdge],
+/// returning RGBA pixels and the plan.
 ///
 /// Must run on the root isolate (Flutter's decoder isn't available in
 /// background isolates); the decode itself happens off the UI thread.
 Future<(Uint8List, RenderPlan)> decodeForRender(
   Uint8List encoded,
   Edits edits,
-  int maxLongEdge,
-) async {
+  int maxLongEdge, {
+  int maxDecodeLongEdge = RenderPlan.defaultMaxDecodeLongEdge,
+}) async {
   final buffer = await ui.ImmutableBuffer.fromUint8List(encoded);
   ui.ImageDescriptor? descriptor;
   ui.Codec? codec;
@@ -235,6 +237,7 @@ Future<(Uint8List, RenderPlan)> decodeForRender(
       sourceHeight: descriptor.height,
       edits: edits,
       maxLongEdge: maxLongEdge,
+      maxDecodeLongEdge: maxDecodeLongEdge,
     );
     codec = await descriptor.instantiateCodec(
       targetWidth: plan.decodeWidth,

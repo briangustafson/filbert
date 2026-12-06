@@ -23,6 +23,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:exif/exif.dart';
 import 'package:drift/native.dart';
 import 'package:filbert/app/app.dart';
 import 'package:filbert/app/router.dart';
@@ -258,9 +259,16 @@ void main() {
       'compareImageId': referenceId,
       'opacity': 0.5,
     });
+    // Full resolution, with metadata like a camera's (m2-design §3.5).
     expect((derived.width, derived.height), (progress.width, progress.height));
-    // Values on both photos mixed at 50 %: every pixel is a gray.
     final bytes = await files.blobFile(derived.blobId, 'jpg').readAsBytes();
+    final exif = await readExifFromBytes(bytes);
+    expect(exif['Image Software']?.printable, 'Filbert');
+    expect(exif['Image Orientation']?.values.firstAsInt(), 1);
+    expect(exif['EXIF ExifImageWidth']?.values.firstAsInt(), derived.width);
+    expect(exif['EXIF DateTimeOriginal'], isNotNull);
+    expect(derived.capturedAt, isNull, reason: 'a derived photo has none');
+    // Values on both photos mixed at 50 %: every pixel is a gray.
     final codec = await ui.instantiateImageCodec(bytes);
     final image = (await codec.getNextFrame()).image;
     final rgba = (await image.toByteData())!.buffer.asUint8List();
