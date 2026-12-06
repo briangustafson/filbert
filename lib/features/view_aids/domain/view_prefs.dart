@@ -103,11 +103,12 @@ enum GridLineWidth { thin, medium, thick }
 class GridPrefs {
   const GridPrefs({
     this.mode = GridMode.divisions,
+    this.square = true,
     this.rows = 4,
     this.cols = 4,
     this.spacing,
     this.diagonals = false,
-    this.color = GridColor.white,
+    this.color = GridColor.gray,
     this.width = GridLineWidth.thin,
   });
 
@@ -117,6 +118,15 @@ class GridPrefs {
   /// [GridMode.spacing] needs a project with a physical size; without one,
   /// the grid falls back to divisions (§3).
   final GridMode mode;
+
+  /// Divisions mode: square cells, [squareShortCells] across the photo's
+  /// shorter side and as many as come closest to square along the longer
+  /// one, so the counts follow each photo's shape. False uses [rows] and
+  /// [cols] as set.
+  final bool square;
+
+  /// Cells across the shorter side of a [square] grid (3 lines).
+  static const squareShortCells = 4;
 
   /// Number of rows and columns of cells, [minDivisions]–[maxDivisions].
   final int rows;
@@ -141,6 +151,7 @@ class GridPrefs {
   /// [spacing] takes a function so it can be set back to null (the default).
   GridPrefs copyWith({
     GridMode? mode,
+    bool? square,
     int? rows,
     int? cols,
     double? Function()? spacing,
@@ -149,6 +160,7 @@ class GridPrefs {
     GridLineWidth? width,
   }) => GridPrefs(
     mode: mode ?? this.mode,
+    square: square ?? this.square,
     rows: rows ?? this.rows,
     cols: cols ?? this.cols,
     spacing: spacing == null ? this.spacing : spacing(),
@@ -159,6 +171,7 @@ class GridPrefs {
 
   Map<String, Object?> toJson() => {
     'mode': mode.name,
+    'square': square,
     'rows': rows,
     'cols': cols,
     if (spacing != null) 'spacing': spacing,
@@ -171,8 +184,23 @@ class GridPrefs {
     const d = GridPrefs();
     if (json is! Map) return d;
     final spacing = json['spacing'];
+    if (!json.containsKey('square')) {
+      // Saved before square grids (2026-12-06): a grid left at the old
+      // defaults (white 4 × 4 divisions, thin, no diagonals) takes the new
+      // ones; a grid someone set keeps its rows and columns.
+      final oldDefaults =
+          json['mode'] == 'divisions' &&
+          json['rows'] == 4 &&
+          json['cols'] == 4 &&
+          spacing == null &&
+          json['diagonals'] == false &&
+          json['color'] == 'white' &&
+          json['width'] == 'thin';
+      if (oldDefaults) return d;
+    }
     return GridPrefs(
       mode: _enum(GridMode.values, json['mode'], d.mode),
+      square: _bool(json['square'], false),
       rows: _int(json['rows'], d.rows, minDivisions, maxDivisions),
       cols: _int(json['cols'], d.cols, minDivisions, maxDivisions),
       spacing: spacing is num && spacing.isFinite && spacing > 0
@@ -188,6 +216,7 @@ class GridPrefs {
   bool operator ==(Object other) =>
       other is GridPrefs &&
       other.mode == mode &&
+      other.square == square &&
       other.rows == rows &&
       other.cols == cols &&
       other.spacing == spacing &&
@@ -197,7 +226,7 @@ class GridPrefs {
 
   @override
   int get hashCode =>
-      Object.hash(mode, rows, cols, spacing, diagonals, color, width);
+      Object.hash(mode, square, rows, cols, spacing, diagonals, color, width);
 }
 
 /// Limited values: equal steps of perceived lightness (§2).

@@ -7,6 +7,7 @@ import '../../../app/layout.dart';
 import '../../../app/routes.dart';
 import '../../../app/shortcuts.dart';
 import '../../../core/imaging/render_geometry.dart';
+import '../../../core/settings/app_settings.dart';
 import '../../projects/domain/project.dart';
 import '../data/image_providers.dart';
 import '../data/image_repository.dart';
@@ -15,9 +16,11 @@ import '../domain/project_image.dart';
 import 'add_photos.dart';
 import 'delete_photo.dart';
 import 'image_thumbnail.dart';
+import 'photo_date.dart';
 
-/// The project's reference slot and photo grid (m1-design §3.3), as slivers
-/// for the project screen.
+/// The project's reference slot and photos (m1-design §3.3), as slivers
+/// for the project screen. The photos show as a grid or, by the device's
+/// setting, a list with their dates.
 ///
 /// [referenceSlot] marks the empty reference slot, where a drop sets the
 /// reference (m3-design §3.4).
@@ -42,6 +45,9 @@ List<Widget> projectPhotoSlivers(
       if (i.id != reference?.id) i,
   ];
   final textTheme = Theme.of(context).textTheme;
+  final asList =
+      ref.watch(appSettingsProvider.select((s) => s.value?.photosAsList)) ??
+      false;
 
   return [
     SliverPadding(
@@ -71,7 +77,19 @@ List<Widget> projectPhotoSlivers(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Photos', style: textTheme.titleSmall),
+            Row(
+              children: [
+                Expanded(child: Text('Photos', style: textTheme.titleSmall)),
+                IconButton(
+                  key: const ValueKey('photos-view'),
+                  tooltip: asList ? 'Show as grid' : 'Show as list',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(asList ? Icons.grid_view : Icons.view_list),
+                  onPressed: () =>
+                      ref.read(settingsStoreProvider).setPhotosAsList(!asList),
+                ),
+              ],
+            ),
             if (progress != null) ...[
               const SizedBox(height: 8),
               _ImportProgressBar(progress: progress),
@@ -93,6 +111,12 @@ List<Widget> projectPhotoSlivers(
             ),
           ),
         ),
+      )
+    else if (asList)
+      SliverPadding(
+        // Bottom padding keeps the last row clear of the FAB.
+        padding: const EdgeInsets.only(bottom: 96),
+        sliver: _PhotoList(images: grid),
       )
     else
       SliverPadding(
@@ -278,6 +302,120 @@ class _PhotoTile extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The photos as a list, most recently taken first (by capture time, or
+/// when added if it has none), each with its date. Swiping a row left
+/// deletes the photo after asking (m1-design §3.3).
+class _PhotoList extends ConsumerStatefulWidget {
+  const _PhotoList({required this.images});
+
+  final List<ProjectImage> images;
+
+  @override
+  ConsumerState<_PhotoList> createState() => _PhotoListState();
+}
+
+class _PhotoListState extends ConsumerState<_PhotoList> {
+  /// Swiped away and being deleted: hidden until the photos update, as a
+  /// dismissed row must leave the list at once.
+  final _dismissed = <String>{};
+
+  @override
+  void didUpdateWidget(_PhotoList old) {
+    super.didUpdateWidget(old);
+    final ids = {for (final i in widget.images) i.id};
+    _dismissed.retainAll(ids);
+  }
+
+  static DateTime _taken(ProjectImage i) => i.capturedAt ?? i.createdAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows =
+        [
+          for (final i in widget.images)
+            if (!_dismissed.contains(i.id)) i,
+        ]..sort((a, b) {
+          final order = _taken(b).compareTo(_taken(a));
+          return order != 0 ? order : b.id.compareTo(a.id);
+        });
+    final colors = Theme.of(context).colorScheme;
+    return SliverList.builder(
+      itemCount: rows.length,
+      itemBuilder: (context, i) {
+        final image = rows[i];
+        return Dismissible(
+          key: ValueKey('photo-row-${image.id}'),
+          direction: DismissDirection.endToStart,
+          background: ColoredBox(
+            color: colors.error,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 24),
+                child: Icon(Icons.delete, color: colors.onError),
+              ),
+            ),
+          ),
+          confirmDismiss: (_) => confirmDeletePhoto(context),
+          onDismissed: (_) {
+            setState(() => _dismissed.add(image.id));
+            ref.read(imageRepositoryProvider).delete(image.id);
+          },
+          child: _DeleteKey(
+            image: image,
+            child: _PhotoRow(image: image),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PhotoRow extends StatelessWidget {
+  const _PhotoRow({required this.image});
+
+  final ProjectImage image;
+
+  @override
+  Widget build(BuildContext context) {
+    final when = photoDateTime(
+      image.capturedAt ?? image.createdAt,
+      MaterialLocalizations.of(context),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    final label = image.capturedAt == null ? 'Added $when' : when;
+    return Semantics(
+      label: 'Photo, $label',
+      button: true,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => context.go(Routes.photo(image.projectId, image.id)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: SizedBox.square(
+                  dimension: 64,
+                  child: ImageThumbnail(image: image),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

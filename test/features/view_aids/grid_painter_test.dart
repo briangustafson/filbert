@@ -83,7 +83,13 @@ Future<void> _expectGolden(String name, Uint8List actual) async {
 
 void main() {
   test('divisions with diagonals, thin white', () async {
-    const prefs = GridPrefs(rows: 3, cols: 4, diagonals: true);
+    const prefs = GridPrefs(
+      square: false,
+      rows: 3,
+      cols: 4,
+      diagonals: true,
+      color: GridColor.white,
+    );
     final layout = GridLayout.of(prefs, photoWidth: 220, photoHeight: 160);
     await _expectGolden('divisions_diagonals', await _paint(layout, prefs));
   });
@@ -109,9 +115,13 @@ void main() {
     for (final (name, prefs) in [
       (
         'thick_black',
-        const GridPrefs(color: GridColor.black, width: GridLineWidth.thick),
+        const GridPrefs(
+          square: false,
+          color: GridColor.black,
+          width: GridLineWidth.thick,
+        ),
       ),
-      ('thin_gray', const GridPrefs(color: GridColor.gray)),
+      ('thin_gray', const GridPrefs(square: false)),
     ]) {
       final layout = GridLayout.of(prefs, photoWidth: 220, photoHeight: 160);
       await _expectGolden(name, await _paint(layout, prefs));
@@ -119,7 +129,7 @@ void main() {
   });
 
   test('nothing is drawn outside the photo', () async {
-    const prefs = GridPrefs(rows: 5, cols: 5, diagonals: true);
+    const prefs = GridPrefs(square: false, rows: 5, cols: 5, diagonals: true);
     final layout = GridLayout.of(prefs, photoWidth: 220, photoHeight: 160);
     final pixels = await _paint(layout, prefs);
     // The 10 px margin around the photo keeps the background color.

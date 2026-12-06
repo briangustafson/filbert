@@ -70,7 +70,10 @@ void main() {
 
       testWidgets('Grid on draws the grid; off removes it', (tester) async {
         await open(tester);
-        expect(painter(tester)!.layout.xs, hasLength(5), reason: '4 × 4');
+        // Square by default: 4 rows, 5 columns on the 4:3 photo.
+        expect(painter(tester)!.layout.xs, hasLength(6));
+        expect(painter(tester)!.layout.ys, hasLength(5));
+        expect(painter(tester)!.color, const Color(0xFF808080), reason: 'gray');
         await tap(tester, find.byKey(const ValueKey('aid-grid')));
         expect(painter(tester), isNull);
         expect(tester.takeException(), isNull);
@@ -82,10 +85,16 @@ void main() {
         expect(find.text('Rows'), findsOneWidget);
         expect(find.text('Columns'), findsOneWidget);
 
+        // The steppers start from the square grid's 4 × 5.
         await tap(tester, find.byTooltip('More rows'));
         await tap(tester, find.byTooltip('Fewer columns'));
-        expect((grid().rows, grid().cols), (5, 3));
+        expect((grid().square, grid().rows, grid().cols), (false, 5, 4));
         expect(painter(tester)!.layout.ys, hasLength(6));
+
+        // Square again goes back to the counts that fit the photo.
+        await tap(tester, find.byKey(const ValueKey('grid-square')));
+        expect(grid().square, isTrue);
+        expect(painter(tester)!.layout.xs, hasLength(6));
         expect(tester.takeException(), isNull);
       });
 
@@ -171,7 +180,7 @@ void main() {
         );
         await open(tester);
         expect(find.text('Rows'), findsOneWidget);
-        expect(painter(tester)!.layout.xs, hasLength(5));
+        expect(painter(tester)!.layout.xs, hasLength(6), reason: 'square');
       });
 
       testWidgets('holding hides the grid behind the original', (tester) async {

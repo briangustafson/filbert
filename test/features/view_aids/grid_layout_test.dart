@@ -12,7 +12,7 @@ void main() {
   group('divisions', () {
     test('equal cells, edges included', () {
       final g = GridLayout.of(
-        const GridPrefs(rows: 3, cols: 4),
+        const GridPrefs(square: false, rows: 3, cols: 4),
         photoWidth: 400,
         photoHeight: 300,
       );
@@ -25,7 +25,7 @@ void main() {
 
     test('one division has no inner lines', () {
       final g = GridLayout.of(
-        const GridPrefs(rows: 1, cols: 1, diagonals: true),
+        const GridPrefs(square: false, rows: 1, cols: 1, diagonals: true),
         photoWidth: 10,
         photoHeight: 10,
       );
@@ -40,7 +40,25 @@ void main() {
         photoWidth: 400,
         photoHeight: 300,
       );
-      expect(g.xs, hasLength(5), reason: 'the default 4 × 4');
+      // The default square grid: 4 rows, 5 columns on a 4:3 photo.
+      expect((g.ys.length, g.xs.length), (5, 6));
+    });
+
+    test('square: 4 cells on the shorter side, closest to square on the '
+        'longer', () {
+      expect(GridLayout.squareDivisions(400, 300), (4, 5));
+      expect(GridLayout.squareDivisions(300, 400), (5, 4));
+      expect(GridLayout.squareDivisions(600, 400), (4, 6));
+      expect(GridLayout.squareDivisions(1600, 900), (4, 7));
+      expect(GridLayout.squareDivisions(500, 500), (4, 4));
+      expect(GridLayout.squareDivisions(10000, 100), (4, 20), reason: 'capped');
+      final g = GridLayout.of(
+        const GridPrefs(),
+        photoWidth: 300,
+        photoHeight: 400,
+      );
+      expect(g.xs, [0, 0.25, 0.5, 0.75, 1]);
+      expect(g.ys, [0, 0.2, 0.4, 0.6, 0.8, 1]);
     });
   });
 

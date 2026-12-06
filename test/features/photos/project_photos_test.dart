@@ -2,11 +2,13 @@ import 'package:filbert/app/router.dart';
 import 'package:filbert/app/routes.dart';
 import 'package:filbert/features/photos/data/pending_capture.dart';
 import 'package:filbert/features/photos/ui/image_thumbnail.dart';
+import 'package:filbert/features/photos/ui/photo_date.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_photos.dart';
 import '../../support/fake_project_repository.dart';
+import '../../support/fake_settings.dart';
 import '../../support/pump_app.dart';
 
 void main() {
@@ -260,6 +262,118 @@ void main() {
       expect(
         find.text('Or take a photo to start a project with it.'),
         findsOneWidget,
+      );
+    });
+  });
+
+  group('list view', () {
+    late FakeSettingsStore settings;
+
+    setUp(() => settings = FakeSettingsStore());
+
+    Future<void> pumpList(WidgetTester tester) async {
+      // Tall enough that every row is built.
+      tester.view
+        ..physicalSize = const Size(800, 1600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpFilbertApp(
+        tester,
+        projects: projects,
+        images: images,
+        photoSource: source,
+        settings: settings,
+        initialLocation: Routes.project(projectId),
+      );
+      await tester.tap(find.byTooltip('Show as list'));
+      await tester.pumpAndSettle();
+    }
+
+    List<String> rowLabels(WidgetTester tester) => [
+      for (final s in tester.widgetList<Semantics>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Semantics &&
+              (w.properties.label?.startsWith('Photo, ') ?? false),
+        ),
+      ))
+        s.properties.label!.substring('Photo, '.length),
+    ];
+
+    testWidgets('the toggle is remembered; the list shows dates, newest '
+        'taken first', (tester) async {
+      images
+        ..seed(projectId, capturedAt: DateTime(2026, 1, 5, 17, 13))
+        ..seed(projectId, capturedAt: DateTime(2026, 3, 2, 9, 5))
+        ..seed(projectId) // added 2026-11-15, no capture time
+        ..seed(projectId, capturedAt: DateTime(2025, 12, 31, 23, 59));
+      await pumpList(tester);
+
+      expect(settings.settings.photosAsList, isTrue);
+      expect(gridTiles(), findsNothing);
+      final added = photoDateTime(
+        DateTime.utc(2026, 11, 15, 12, 0, 2),
+        const DefaultMaterialLocalizations(),
+      );
+      expect(rowLabels(tester), [
+        'Added $added',
+        'Mar 2, 2026 9:05 AM',
+        'Jan 5, 2026 5:13 PM',
+        'Dec 31, 2025 11:59 PM',
+      ]);
+
+      await tester.tap(find.byTooltip('Show as grid'));
+      await tester.pumpAndSettle();
+      expect(settings.settings.photosAsList, isFalse);
+      expect(gridTiles(), findsNWidgets(4));
+    });
+
+    testWidgets('swiping left asks; Cancel keeps the photo', (tester) async {
+      images.seed(projectId, capturedAt: DateTime(2026, 1, 5, 17, 13));
+      await pumpList(tester);
+
+      await tester.fling(
+        find.text('Jan 5, 2026 5:13 PM'),
+        const Offset(-600, 0),
+        2000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Delete this photo?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(images.calls, isEmpty);
+      expect(find.text('Jan 5, 2026 5:13 PM'), findsOneWidget);
+    });
+
+    testWidgets('swiping left and Delete deletes the photo', (tester) async {
+      final keep = images.seed(projectId, capturedAt: DateTime(2026, 1, 5));
+      final gone = images.seed(projectId, capturedAt: DateTime(2026, 2, 7));
+      await pumpList(tester);
+
+      await tester.fling(
+        find.text('Feb 7, 2026 12:00 AM'),
+        const Offset(-600, 0),
+        2000,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(images.calls, ['delete ${gone.id}']);
+      expect(images.isDeleted(keep.id), isFalse);
+      expect(rowLabels(tester), ['Jan 5, 2026 12:00 AM']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a 24-hour clock shows 24-hour times', (tester) async {
+      expect(
+        photoDateTime(
+          DateTime(2026, 1, 5, 17, 13),
+          const DefaultMaterialLocalizations(),
+          alwaysUse24HourFormat: true,
+        ),
+        'Jan 5, 2026 17:13',
       );
     });
   });

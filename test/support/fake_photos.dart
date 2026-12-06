@@ -41,8 +41,13 @@ class FakeImageRepository implements ImageRepository {
     String projectId, {
     bool asReference = false,
     Edits edits = Edits.none,
+    DateTime? capturedAt,
   }) {
-    final image = _newImage(projectId, ImageOrigin.device).withEdits(edits);
+    final image = _newImage(
+      projectId,
+      ImageOrigin.device,
+      capturedAt: capturedAt,
+    ).withEdits(edits);
     _images[image.id] = image;
     if (asReference) projects.setReference(projectId, image.id);
     _changes.add(null);
@@ -222,7 +227,11 @@ class FakeImageRepository implements ImageRepository {
     _changes.add(null);
   }
 
-  ProjectImage _newImage(String projectId, ImageOrigin origin) {
+  ProjectImage _newImage(
+    String projectId,
+    ImageOrigin origin, {
+    DateTime? capturedAt,
+  }) {
     final at = DateTime.utc(2026, 11, 15, 12).add(Duration(seconds: _clock++));
     return ProjectImage(
       id: 'img${_nextId++}',
@@ -232,7 +241,7 @@ class FakeImageRepository implements ImageRepository {
       width: 40,
       height: 30,
       origin: origin,
-      capturedAt: null,
+      capturedAt: capturedAt,
       edits: Edits.none,
       createdAt: at,
       updatedAt: at,

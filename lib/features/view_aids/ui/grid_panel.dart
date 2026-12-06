@@ -12,8 +12,8 @@ import '../domain/view_prefs.dart';
 import 'aid_toolbar.dart';
 
 /// The Grid panel (m2-design §3.2): Divisions or Spacing (Spacing only for
-/// a project with a physical size), diagonals, color, width; then the rows
-/// and columns, or the spacing in the project's unit.
+/// a project with a physical size), Square (divisions), diagonals, color,
+/// width; then the rows and columns, or the spacing in the project's unit.
 class GridPanel extends ConsumerWidget {
   const GridPanel({
     super.key,
@@ -54,6 +54,15 @@ class GridPanel extends ConsumerWidget {
               selected: mode == m,
               onTap: () => onChanged(grid.copyWith(mode: m)),
             ),
+          const SizedBox(width: 6),
+        ],
+        if (mode == GridMode.divisions) ...[
+          _Choice(
+            key: const ValueKey('grid-square'),
+            label: 'Square',
+            selected: grid.square,
+            onTap: () => onChanged(grid.copyWith(square: !grid.square)),
+          ),
           const SizedBox(width: 6),
         ],
         _Choice(
@@ -100,22 +109,30 @@ class GridPanel extends ConsumerWidget {
         onChanged: (n) => onChanged(grid.copyWith(spacing: () => n * step)),
       );
     } else {
+      // A square grid shows the counts it works out for this photo; changing
+      // one sets both, so the grid stays as shown apart from that change.
+      final (w, h) = _photoSize();
+      final (rows, cols) = grid.square
+          ? GridLayout.squareDivisions(w, h)
+          : (grid.rows, grid.cols);
       amounts = Wrap(
         spacing: 8,
         children: [
           AidStepper(
             label: 'Rows',
-            value: grid.rows,
+            value: rows,
             min: GridPrefs.minDivisions,
             max: GridPrefs.maxDivisions,
-            onChanged: (n) => onChanged(grid.copyWith(rows: n)),
+            onChanged: (n) =>
+                onChanged(grid.copyWith(square: false, rows: n, cols: cols)),
           ),
           AidStepper(
             label: 'Columns',
-            value: grid.cols,
+            value: cols,
             min: GridPrefs.minDivisions,
             max: GridPrefs.maxDivisions,
-            onChanged: (n) => onChanged(grid.copyWith(cols: n)),
+            onChanged: (n) =>
+                onChanged(grid.copyWith(square: false, rows: rows, cols: n)),
           ),
         ],
       );
@@ -144,17 +161,23 @@ class GridPanel extends ConsumerWidget {
     );
   }
 
-  GridLayout _layout(GridPrefs grid, PhysicalSize canvas) {
+  /// The photo's proportions after its crop.
+  (double, double) _photoSize() {
     final (w, h) = RenderPlan.forEdits(
       sourceWidth: image.width,
       sourceHeight: image.height,
       edits: image.edits,
       maxLongEdge: 1 << 20,
     ).outputSize;
+    return (w.toDouble(), h.toDouble());
+  }
+
+  GridLayout _layout(GridPrefs grid, PhysicalSize canvas) {
+    final (w, h) = _photoSize();
     return GridLayout.of(
       grid,
-      photoWidth: w.toDouble(),
-      photoHeight: h.toDouble(),
+      photoWidth: w,
+      photoHeight: h,
       canvasWidth: canvas.width,
       canvasHeight: canvas.height,
       defaultSpacing: GridPrefs.defaultSpacing(canvas.unit),

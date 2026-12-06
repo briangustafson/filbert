@@ -155,6 +155,36 @@ void main() {
   });
 
   group('aspect lock', () {
+    bool chipSelected(WidgetTester tester, String label) => tester
+        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
+        .selected;
+
+    testWidgets('the chosen ratio stays selected; Original only in the '
+        "photo's orientation", (tester) async {
+      // The photo is 40 × 30: Original is 4:3 landscape.
+      await openCrop(tester);
+      await tapText(tester, '3:4');
+      expect(crop(tester).width / crop(tester).height, closeTo(4 / 3, 0.01));
+      expect(chipSelected(tester, '3:4'), isTrue, reason: 'as chosen');
+      expect(chipSelected(tester, 'Original'), isFalse);
+
+      await tester.tap(find.byTooltip('Make portrait'));
+      await tester.pumpAndSettle();
+      expect(crop(tester).width / crop(tester).height, closeTo(3 / 4, 0.01));
+      expect(chipSelected(tester, '3:4'), isTrue);
+
+      await tapText(tester, 'Original');
+      expect(chipSelected(tester, 'Original'), isTrue);
+      await tester.tap(find.byTooltip('Make portrait'));
+      await tester.pumpAndSettle();
+      expect(
+        chipSelected(tester, 'Original'),
+        isFalse,
+        reason: 'portrait is not the original shape',
+      );
+      expect(chipSelected(tester, '3:4'), isTrue);
+    });
+
     testWidgets('defaults to the project ratio', (tester) async {
       await projects.update(projectId, size: const RatioSize(4, 5));
       await openCrop(tester);

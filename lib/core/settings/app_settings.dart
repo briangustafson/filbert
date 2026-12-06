@@ -27,6 +27,7 @@ class AppSettings {
   const AppSettings({
     this.autoCropOnAdd = true,
     this.units = UnitsSetting.automatic,
+    this.photosAsList = false,
   });
 
   /// Open the auto-crop review for photos added to a project's grid.
@@ -34,23 +35,32 @@ class AppSettings {
 
   final UnitsSetting units;
 
-  AppSettings copyWith({bool? autoCropOnAdd, UnitsSetting? units}) =>
-      AppSettings(
-        autoCropOnAdd: autoCropOnAdd ?? this.autoCropOnAdd,
-        units: units ?? this.units,
-      );
+  /// Show a project's photos as a list with their dates instead of a grid
+  /// (m1-design §3.3).
+  final bool photosAsList;
+
+  AppSettings copyWith({
+    bool? autoCropOnAdd,
+    UnitsSetting? units,
+    bool? photosAsList,
+  }) => AppSettings(
+    autoCropOnAdd: autoCropOnAdd ?? this.autoCropOnAdd,
+    units: units ?? this.units,
+    photosAsList: photosAsList ?? this.photosAsList,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is AppSettings &&
       other.autoCropOnAdd == autoCropOnAdd &&
-      other.units == units;
+      other.units == units &&
+      other.photosAsList == photosAsList;
 
   @override
-  int get hashCode => Object.hash(autoCropOnAdd, units);
+  int get hashCode => Object.hash(autoCropOnAdd, units, photosAsList);
 
   @override
-  String toString() => 'AppSettings($autoCropOnAdd, $units)';
+  String toString() => 'AppSettings($autoCropOnAdd, $units, $photosAsList)';
 }
 
 /// Reads and writes [AppSettings]. Local-only (`app_meta`).
@@ -61,6 +71,8 @@ abstract interface class SettingsStore {
   Future<void> setAutoCropOnAdd(bool value);
 
   Future<void> setUnits(UnitsSetting value);
+
+  Future<void> setPhotosAsList(bool value);
 
   /// The folder the Mac's save dialog last saved an export to (m3-design
   /// §3.5); null before the first.
@@ -83,7 +95,11 @@ class DriftSettingsStore implements SettingsStore {
   @override
   Stream<AppSettings> watch() =>
       (_db.select(_db.appMeta)..where(
-            (m) => m.key.isIn([AppMetaKeys.autoCropOnAdd, AppMetaKeys.units]),
+            (m) => m.key.isIn([
+              AppMetaKeys.autoCropOnAdd,
+              AppMetaKeys.units,
+              AppMetaKeys.photosView,
+            ]),
           ))
           .watch()
           .map((rows) {
@@ -91,6 +107,7 @@ class DriftSettingsStore implements SettingsStore {
             return AppSettings(
               autoCropOnAdd: values[AppMetaKeys.autoCropOnAdd] != 'false',
               units: UnitsSetting.fromCode(values[AppMetaKeys.units]),
+              photosAsList: values[AppMetaKeys.photosView] == 'list',
             );
           });
 
@@ -101,6 +118,10 @@ class DriftSettingsStore implements SettingsStore {
   @override
   Future<void> setUnits(UnitsSetting value) =>
       _put(AppMetaKeys.units, value.code);
+
+  @override
+  Future<void> setPhotosAsList(bool value) =>
+      _put(AppMetaKeys.photosView, value ? 'list' : 'grid');
 
   @override
   Future<String?> exportFolder() => _get(AppMetaKeys.exportFolder);

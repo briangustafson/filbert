@@ -821,10 +821,14 @@ class _AspectRow extends StatelessWidget {
     return landscape && !portrait.isLandscape ? portrait.flipped : portrait;
   }
 
-  static bool _sameRatio(CropAspect? a, CropAspect b) =>
-      a != null &&
-      ((a.ratio - b.ratio).abs() < 1e-9 ||
-          (a.ratio - b.flipped.ratio).abs() < 1e-9);
+  static bool _equal(double a, double b) => (a - b).abs() < 1e-9;
+
+  /// Whether [current] is option [label]'s ratio. Original is the photo's
+  /// shape, so only in its own orientation; the project's ratio and the
+  /// presets either way round.
+  static bool _matches(String label, CropAspect current, CropAspect option) =>
+      _equal(current.ratio, option.ratio) ||
+      (label != 'Original' && _equal(current.ratio, option.flipped.ratio));
 
   @override
   Widget build(BuildContext context) {
@@ -837,13 +841,18 @@ class _AspectRow extends StatelessWidget {
       ('Freeform', null),
       for (final (w, h) in ratioPresets) (ratioLabel(w, h), CropAspect(w, h)),
     ];
-    // The first matching option is selected (the project's ratio wins).
+    // The button last chosen, while the ratio is still its own; else the
+    // first matching option (the project's ratio wins).
+    bool matches((String, CropAspect?) o) =>
+        o.$2 != null && _matches(o.$1, current!, o.$2!);
+    final chosen = options
+        .where((o) => o.$1 == editor.aspectChoice)
+        .firstOrNull;
     final selected = current == null
         ? 'Freeform'
-        : options
-              .where((o) => o.$2 != null && _sameRatio(current, o.$2!))
-              .firstOrNull
-              ?.$1;
+        : chosen != null && matches(chosen)
+        ? chosen.$1
+        : options.where(matches).firstOrNull?.$1;
 
     return SizedBox(
       height: height,
@@ -864,7 +873,7 @@ class _AspectRow extends StatelessWidget {
                         'Project' || 'Original' => aspect,
                         'Freeform' => null,
                         _ => _oriented(aspect!),
-                      }),
+                      }, choice: label),
                     ),
                   ),
               ],

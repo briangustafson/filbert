@@ -15,7 +15,7 @@ M4 lets the painter ask an AI about a photo: pick a built-in prompt or one of th
 
 - **Ask AI…** on the photo screen, about the photo shown (§3).
 - About six built-in prompts, and the user's own prompts, which are synced (§4).
-- Include options: the reference photo, the project's start notes, its size or ratio (§3.2).
+- Include options: the reference photo, the project's notes, its size or ratio (§3.2).
 - Hand-off: the share sheet on Android, the share menu or the browser on the Mac, with the prompt always copied to the clipboard (§5).
 - An `AiProvider` interface with one implementation, `HandoffAiProvider`, so an API-key mode can come later (§6).
 
@@ -35,7 +35,7 @@ M4 lets the painter ask an AI about a photo: pick a built-in prompt or one of th
 |---|---|
 | Entry point | **Ask AI…** in the photo screen's menu, about the photo shown. |
 | Prompts | About six **built-in** prompts (wording in §4.1, to be reviewed), not editable and not hidable; the user's **own prompts**, add, edit and delete, shared by all projects and **synced**. |
-| Include | The **reference** (on by default unless the photo is the reference), **start notes** (on if any), the project's **size or ratio**. No viewing aids: photos go as they are, with their crop. |
+| Include | The **reference** (on by default unless the photo is the reference), **notes** (on if any), the project's **size or ratio**. No viewing aids: photos go as they are, with their crop. |
 | Hand-off | **Android:** share sheet with the photos and the text. **Mac:** the share menu, plus **Open Claude** / **Open ChatGPT**, which save the photos to a folder the user picks and open claude.ai or chatgpt.com. **Both:** the prompt is always copied to the clipboard too. `share_plus` (approved for M8 in M3) is added. |
 | Answers | **Not brought back** in M4. |
 | Shape | Android and macOS, one phase; `AiProvider` with the hand-off implementation only. |
@@ -66,7 +66,7 @@ The photo screen's menu gains **Ask AI…** (after Export…). It opens a sheet 
 
 1. **Prompt list:** built-ins first, then **My prompts** (alphabetical), each a one-line title. Tapping one selects it and fills the text box. The first built-in is selected when the sheet opens.
 2. **Text box:** the selected prompt's text, editable (multi-line, grows to ~6 lines, then scrolls). A **Save as my prompt** button appears once the text differs from the selected prompt; it asks for a title (prefilled from the selected prompt's) and adds a new own prompt.
-3. **Include:** checkboxes for *Reference photo*, *Start notes*, *Size* (§3.2), each shown only when it applies.
+3. **Include:** checkboxes for *Reference photo*, *Notes*, *Size* (§3.2), each shown only when it applies.
 4. **Send** (Android: **Share…**; Mac: **Share…**, **Open Claude**, **Open ChatGPT**). Under it, one line: "The prompt is also copied, in case the app leaves it out." (the Mac's line is in §5.3).
 
 Editing an own prompt (proposal 2) opens a small dialog with Title and Text, Save and Delete. Deleting asks first (engineering guidelines).
@@ -84,7 +84,7 @@ Decided in T4:
 | Option | Shown when | Default | Adds |
 |---|---|---|---|
 | Reference photo | the project has a reference and it isn't the photo shown | on | the reference's preview as the second image |
-| Start notes | the project has start notes | on | the notes, quoted (§4.2) |
+| Notes | the project has notes | on | the notes, quoted (§4.2) |
 | Size | the project has a size or ratio | on | "The painting is 16 × 20 in." or "…has a 4:5 ratio." |
 
 The choices aren't remembered between sends (a later idea if they turn out to be changed often).
@@ -117,7 +117,7 @@ The three that compare need the reference; when it isn't included, they're still
 
 The first image is my painting. The second image is the reference photo.
 The painting is 16 × 20 in.
-My notes on this painting: "<start notes>"
+My notes on this painting: "<notes>"
 ```
 
 Only the lines that apply are added; with one image the line reads "The image is my painting." When the photo shown *is* the reference, it reads "The image is my reference photo." Nothing else (no app name, no ids) goes into the text.

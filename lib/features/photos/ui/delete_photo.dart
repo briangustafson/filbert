@@ -13,6 +13,15 @@ Future<bool> confirmAndDeletePhoto(
   String imageId, {
   VoidCallback? beforeDelete,
 }) async {
+  final confirmed = await confirmDeletePhoto(context);
+  if (!confirmed || !context.mounted) return false;
+  beforeDelete?.call();
+  await repository.delete(imageId);
+  return true;
+}
+
+/// Asks "Delete this photo?"; true if the user chose Delete.
+Future<bool> confirmDeletePhoto(BuildContext context) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -29,8 +38,5 @@ Future<bool> confirmAndDeletePhoto(
       ],
     ),
   );
-  if (confirmed != true || !context.mounted) return false;
-  beforeDelete?.call();
-  await repository.delete(imageId);
-  return true;
+  return confirmed == true;
 }

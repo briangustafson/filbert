@@ -103,11 +103,29 @@ class GridLayout {
         );
       }
     }
+    final (rows, cols) = grid.square
+        ? squareDivisions(photoWidth, photoHeight)
+        : (grid.rows, grid.cols);
     return GridLayout(
-      xs: [for (var i = 0; i <= grid.cols; i++) i / grid.cols],
-      ys: [for (var i = 0; i <= grid.rows; i++) i / grid.rows],
+      xs: [for (var i = 0; i <= cols; i++) i / cols],
+      ys: [for (var i = 0; i <= rows; i++) i / rows],
       diagonals: grid.diagonals,
     );
+  }
+
+  /// Rows and columns of a square grid ([GridPrefs.square]) on a photo of
+  /// [photoWidth] × [photoHeight]: [GridPrefs.squareShortCells] across the
+  /// shorter side, and the count closest to square along the longer one.
+  static (int rows, int cols) squareDivisions(
+    double photoWidth,
+    double photoHeight,
+  ) {
+    const short = GridPrefs.squareShortCells;
+    if (photoWidth <= 0 || photoHeight <= 0) return (short, short);
+    final ratio =
+        math.max(photoWidth, photoHeight) / math.min(photoWidth, photoHeight);
+    final long = (short * ratio).round().clamp(short, GridPrefs.maxDivisions);
+    return photoWidth >= photoHeight ? (short, long) : (long, short);
   }
 
   /// 0, step, 2·step, … then 1; the last cell may be partial.
