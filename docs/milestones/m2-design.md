@@ -37,7 +37,7 @@ Agreed with Brian on 2026-11-17.
 | Compare | **Overlay only**: the other photo drawn over this one, stretched to the same frame, with an opacity slider. Default photo: the reference. |
 | What's remembered | Aid **settings** per project (synced from M3), **including which aids are on** (changed 2026-11-18, after M2: they stay on until turned off, rather than resetting when leaving the photo screen). Which panel is open is per visit. |
 | Grid | **Divisions** (rows × columns) for any project, or **spacing** (e.g. every 2 in) when the project has a physical size. Optional diagonals. Color white / black / gray / red; width thin / medium / thick. |
-| Gallery | Package **`gal`** (Android MediaStore; iOS/macOS later), album "Filbert". |
+| Gallery | Android: the camera's folder, DCIM/Camera, through MediaStore (a channel in `MainActivity.kt`), so exports show in the photo timeline like the camera's photos; package **`gal`** kept for iOS. (Was `gal` into a "Filbert" album under Pictures until 2026-12-05.) |
 | Export | One **Export…** menu item: an Include checklist preset to what's on screen, then Save to gallery or Save as new image. |
 | Live rendering | GPU fragment shader over the preview (HLD §5.2); export recomputes the same math on the CPU with OpenCV (§5.3). |
 
@@ -94,11 +94,12 @@ Panels are compact (one or two rows) so most of the photo stays visible; on a na
 
 - Photo menu → **Export…** opens a bottom sheet:
   - **Include**: Grid · Gray, Values or Colors (whichever is on; one line) · Compare overlay. Each item appears only if that aid is on, preset to checked. With no aids on, the sheet shows no checklist.
-  - **Save to gallery**: renders and saves to the gallery album "Filbert"; the sheet closing says it's done (a snackbar "Saved to the gallery." until 2026-12).
+  - **Save to gallery**: renders and saves to the camera's folder (DCIM/Camera, §5.5), so it shows in Google Photos' timeline and is backed up like a photo the camera took; the sheet closing says it's done (a snackbar "Saved to the gallery." until 2026-12).
   - **Save as new image**: renders and adds the result to the project as a new photo; as the newest photo it appears first in the grid (after the reference). The photo screen then shows it (a snackbar with **Open** until 2026-12).
 - Rendering shows a progress indicator in the sheet (full-resolution renders take about a second); the sheet can't be dismissed mid-render (tapping outside and Back are refused; drag-to-close is off), and errors show in the sheet, with the buttons back to try again. A refused gallery permission adds a **Settings** button (T9).
 - The Compare item appears only when there is an overlay (not on the compare photo itself). Unchecking an item leaves it out (`ExportOptions.without`). With no aids on, the export is the plain edited photo at full size (`lib/features/export/ui/export_sheet.dart`).
-- Output: JPEG, quality 92, long edge capped at 6000 px (bounds memory for 48 MP photos; enough for a 24 in print at 250 dpi). Gallery file name: `<project name>-<yyyyMMdd-HHmmss>.jpg`, the name stripped of characters not allowed in file names.
+- Output (revised 2026-12-05; was quality 92, capped at 6000 px, no metadata): JPEG at quality 95, at the original's full resolution (or the crop's, within it), up to a 12000 px safety limit (§5.4). Gallery file name: `<project name>-<yyyyMMdd-HHmmss>.jpg`, the name stripped of characters not allowed in file names.
+- Metadata (EXIF, `lib/features/export/domain/export_exif.dart`), so a photo app treats the export like a camera photo: the original's capture time with its time zone (else the export time), camera make and model, lens, exposure time, aperture, ISO and focal length; Orientation upright (the pixels are already turned); the export's pixel size; Software "Filbert"; DateTime is when it was made. Left out: location (GPS, since exports are for sharing), the original's thumbnail (it would show the unedited photo) and maker notes. Save as new image gets the same file, but its record still has no capture time (§4.3).
 
 ### 3.6 Menu
 
@@ -188,16 +189,16 @@ One pure-Dart reference (`lib/core/imaging/tone.dart`) defines the tone math; th
 ### 5.4 `RenderService` (export, CPU)
 
 ```
-original + edits ─▶ full-size render (existing pipeline, ≤ 6000 px) ─▶ tone (gray / values / palette) ─▶ compare blend ─▶ grid ─▶ JPEG
+original + edits ─▶ full-size render (existing pipeline, original resolution) ─▶ tone (gray / values / palette) ─▶ compare blend ─▶ grid ─▶ JPEG
 ```
 
-- Interface `RenderService.export(image, ExportOptions) → File` (JPEG, quality 92), behind a provider; `OpenCvRenderService` (`lib/features/export/data/`) reuses M1's decode and warp at full size, in isolates. `ExportOptions.fromAids` builds the options from the aids that are on; `without(...)` drops what the export sheet unchecks (T9).
+- Interface `RenderService.export(image, ExportOptions) → File` (JPEG, quality 95, with EXIF, §3.5), behind a provider; `OpenCvRenderService` (`lib/features/export/data/`) reuses M1's decode and warp at full size, in isolates. `ExportOptions.fromAids` builds the options from the aids that are on; `without(...)` drops what the export sheet unchecks (T9).
 - Order (T8): the compare photo is decoded, warped, stretched and toned in one isolate first, and comes back as BGR bytes; then this photo is decoded, warped and toned, the two mixed, the grid drawn and the JPEG encoded in a second. So only one decoded original is in memory at a time.
 - Tone on the CPU (`lib/core/imaging/tone_map.dart`): tables built from `tone.dart` instead of a `pow` per pixel. Luminance is a sum of three lookups; Gray and Values compare it with precomputed luminance thresholds; Colors keeps a 16 MB table of the nearest palette color per 24-bit color, filled as colors are met. Values and Colors equal `tone.dart` exactly, Gray within rounding (tested on every gray, a cube walk and random colors). Colors uses the live view's palette (`PaletteService`, same cache).
 - Compare: the other photo rendered at the same output size (stretched), tone applied (its own palette for Colors), then mixed in sRGB at the opacity, as the live view does (§3.4).
 - Grid: OpenCV antialiased lines (`cv.line`, `LINE_AA`, sub-pixel positions) at the export width (§3.3), rounded to whole pixels.
 - Cached as `<appCache>/exports/<imageId>-<editsHash>-<optionsHash>.jpg` while the app runs (the options hash covers only the settings in use, and the compare photo's edits); cleared at the next launch, from `main.dart` (exports are one-off).
-- Memory: a 6000 × 4500 RGBA frame is ≈ 108 MB; with the order above, compare adds one BGR frame (≈ 81 MB) rather than a second original.
+- Memory: a 6000 × 4500 RGBA frame is ≈ 108 MB; with the order above, compare adds one BGR frame (≈ 81 MB) rather than a second original. At full resolution (2026-12-05) an 8000 × 6000 frame is ≈ 192 MB, and the decoded pixels are copied on their way into the isolate, so a 48 MP export peaks at about three such frames.
 - **Measured (T8)** with `tool/render_benchmark.dart` (profile build, synthetic noisy photos, no crop, so the full 6000 px; median of 3 runs; memory is the process's resident set above its level before the export, sampled every 10 ms, so short spikes may be missed). Emulator-5554 (arm64, Apple-silicon Mac):
 
   | Original | Plain | Gray | Values | Colors (16) | Values + Compare + grid |
@@ -214,9 +215,21 @@ original + edits ─▶ full-size render (existing pipeline, ≤ 6000 px) ─▶
 
   The process peaked at 658 MB on the emulator and 637 MB on the Pixel 11 over the whole benchmark (which also renders previews and runs detection). **Decision (T8): the 6000 px cap stays**: the worst case is 1.4 s and about 250 MB on the Pixel 11. A mid-range phone is not measured (as in M1). Gray is the slowest tone (a search over 255 thresholds per pixel); a 16-bit luminance table would make it faster if needed.
 
+  **Revised 2026-12-05: full resolution.** Exports are now the original's size, decoded at full size (they were read at no more than 4096 px and stretched to 6000, so 48 MP exports were softer than the original). The limit is **8192 px**: Flutter's decoder gives no more than 8192 a side (seen on the emulator, asked for 12000 × 9000), so photos over about 50 MP export at 8192. Measured again on emulator-5554 (the 108 MP photo is reduced to 8192 × 6144):
+
+  | Original | Plain | Gray | Values | Colors (16) | Values + Compare + grid |
+  |---|---|---|---|---|---|
+  | 12 MP | 1.2 s, +137 MB | 2.2 s, +97 MB | 1.4 s, +101 MB | 0.4 s, +99 MB | 2.8 s, +95 MB |
+  | 48 MP | 4.9 s, +657 MB | 8.4 s, +469 MB | 5.4 s, +391 MB | 5.5 s, +388 MB | 12.0 s, +391 MB |
+  | 108 MP | 5.7 s, +564 MB | 7.9 s, +440 MB | 7.2 s, +440 MB | 5.4 s, +439 MB | 15.4 s, +437 MB |
+
+  The process peaked at 1239 MB over the whole run. 12 MP (most phones' default) is unchanged; 48 MP costs about three times the memory and time of the 6000 px cap. The Pixel 11 ran about 3× faster than the emulator in T8, so expect about 4 s there for the worst case. If memory proves a problem on smaller phones, the copies on the way into the isolate can be avoided.
+
 ### 5.5 Destinations
 
-- **`GallerySaver`** (interface; `gal` 3.0.1 implementation, `lib/features/export/data/gallery_saver.dart`): `save(File, {album, fileName})`. The gallery takes the name from the file, so it saves a copy named by the rule in §3.5. Android 11+ needs no permission; on 7–10 (API ≤ 29, per `gal`'s README: `WRITE_EXTERNAL_STORAGE` with `maxSdkVersion="29"` and `requestLegacyExternalStorage`) it asks for storage permission, and a refusal shows "Filbert needs permission to save to the gallery" with a Settings button.
+- **`GallerySaver`** (interface, `lib/features/export/data/gallery_saver.dart`): `save(File, {fileName})`.
+  - Android (revised 2026-12-05): `CameraFolderGallerySaver` calls the runner's `filbert/gallery` channel (`saveToCamera`, in `MainActivity.kt`). Android 10+: a MediaStore insert with `RELATIVE_PATH` DCIM/Camera, written while pending, so it appears complete; MediaStore numbers a taken name and reads the date taken from the EXIF. Android 7–9: the file copied into DCIM/Camera and scanned, which needs storage permission (`WRITE_EXTERNAL_STORAGE`, `maxSdkVersion="28"`), asked for through `gal`; a refusal shows "Filbert needs permission to save to the gallery" with a Settings button. Errors come back as `permission`, `no_space` or `failed`. Checked on the emulator (Android 15); 7–9 not run.
+  - iOS (M7): `GalGallerySaver` (`gal` 3.0.1, a "Filbert" album). On Android `gal` can only save under Pictures, which Google Photos keeps out of the timeline until backup is turned on for the folder; that's why Android has its own channel.
 - **Settings button**: `SystemSettings.open()` (`lib/core/platform/system_settings.dart`), a method channel in `MainActivity.kt` that opens the app's page in Android's settings; no package needed (T9).
 - **Save as new image**: `ImageRepository.importDerived(projectId, file, derivedFromJson:)`, the M1 import path (blob, thumbnail, preview) with `source = derived`, no capture time, and `derived_from_json` from `ExportOptions.derivedFromJson`. The export file stays in the exports cache.
 
@@ -268,6 +281,6 @@ No other new packages: k-means is plain Dart, drawing uses `dartcv4`, and shader
 | ~~dartcv4 temporary-size hazard (m1-design §7, §9)~~ Fixed in T1: call such functions through `package:canvas_detect/safe_cv.dart`, which includes `kmeans` | — |
 | ~~Seeding OpenCV `kmeans`~~ Resolved in T3: k-means is written in Dart with its own seeded generator (§5.2) | — |
 | ~~Can `flutter test` run fragment shaders on the host?~~ Yes (T5), §5.3 | — |
-| ~~Export memory and time at 48 MP with compare~~ Measured in T8 (§5.4): 1.4 s and ≈ 250 MB on the Pixel 11; the 6000 px cap stays | — |
+| ~~Export memory and time at 48 MP with compare~~ Measured in T8 (§5.4): 1.4 s and ≈ 250 MB on the Pixel 11; the 6000 px cap stayed until 2026-12-05, when exports went to full resolution (8192 px limit; ≈ 660 MB at 48 MP on the emulator) | — |
 | ~~`gal` 3.0.1 vs 2.3.3~~ 3.0.1 (§8) | — |
 | Later ideas (not M2): centered grid origin; tap a swatch to highlight its areas; wipe / side-by-side compare; aids on thumbnails. Carried forward in m2-tasks' notes (T10) | Later milestone |

@@ -5,6 +5,9 @@ import 'dart:typed_data';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:exif/exif.dart';
+
+import '../../../core/clock/clock.dart';
 import '../../../core/files/file_store.dart';
 import '../../../core/imaging/edits_hash.dart';
 import '../../../core/imaging/image_metadata.dart';
@@ -15,7 +18,9 @@ import '../../photos/domain/project_image.dart';
 import '../../view_aids/data/palette_service.dart';
 import '../../view_aids/domain/grid_layout.dart';
 import '../../view_aids/domain/view_aids.dart';
+import '../domain/export_exif.dart';
 import '../domain/export_options.dart';
+import '../../../core/imaging/exif_writer.dart';
 import 'export_pipeline.dart';
 
 part 'render_service.g.dart';
@@ -23,21 +28,30 @@ part 'render_service.g.dart';
 /// Full-resolution exports with the viewing aids burned in (m2-design
 /// §5.4).
 abstract interface class RenderService {
-  /// [image]'s edited view at full size (long edge at most
-  /// [OpenCvRenderService.maxLongEdge]) with [options], as a JPEG in the
-  /// exports cache. The same image and options give the same file while the
-  /// app runs.
+  /// [image]'s edited view at the original's full resolution (long edge at
+  /// most [OpenCvRenderService.maxLongEdge]) with [options], as a JPEG in
+  /// the exports cache, with the original's capture time and camera in its
+  /// EXIF (m2-design §3.5). The same image and options give the same file
+  /// while the app runs.
   Future<File> export(ProjectImage image, ExportOptions options);
 }
 
 class OpenCvRenderService implements RenderService {
-  OpenCvRenderService({required this._files, required this._palettes});
+  OpenCvRenderService({
+    required this._files,
+    required this._palettes,
+    required this._clock,
+  });
 
-  /// Longest edge of an export, in pixels.
-  static const maxLongEdge = 6000;
+  /// Longest edge of an export, in pixels, and the decode limit, so the
+  /// original is read at full size (m2-design §5.4). Flutter's decoder
+  /// gives no more than 8192 a side (seen on the Android emulator), so a
+  /// bigger photo (over about 50 MP) exports at 8192.
+  static const maxLongEdge = 8192;
 
   final FileStore _files;
   final PaletteService _palettes;
+  final Clock _clock;
   final _inFlight = <String, Future<File>>{};
 
   @override
@@ -71,6 +85,7 @@ class OpenCvRenderService implements RenderService {
       sourceHeight: image.height,
       edits: image.edits,
       maxLongEdge: maxLongEdge,
+      maxDecodeLongEdge: maxLongEdge,
     ).outputSize;
 
     // The compare photo first, toned and stretched to this photo's size, so
@@ -79,7 +94,7 @@ class OpenCvRenderService implements RenderService {
     final compareWith = options.compareWith;
     if (compareWith != null) {
       final tone = await _toneFor(compareWith, options);
-      final (rgba, plan) = await _decode(compareWith);
+      final (rgba, plan) = await _decode(await _original(compareWith));
       other = await _layerInIsolate(rgba, plan, tone, (w, h));
     }
 
@@ -98,7 +113,14 @@ class OpenCvRenderService implements RenderService {
             argb: gridColorArgb(grid.color),
             widthPx: gridLineExportPx(grid.width, math.max(w, h)),
           );
-    final (rgba, plan) = await _decode(image);
+    final original = await _original(image);
+    final exif = exportExifApp1(
+      await _readExif(original),
+      width: w,
+      height: h,
+      now: _clock.now(),
+    );
+    final (rgba, plan) = await _decode(original);
     if (plan.outputSize != (w, h)) {
       throw StateError('Planned $w×$h, decoded for ${plan.outputSize}');
     }
@@ -109,6 +131,7 @@ class OpenCvRenderService implements RenderService {
       other,
       options.opacity,
       exportGrid,
+      exif,
     );
     return _writeAtomically(target, jpeg);
   }
@@ -124,13 +147,33 @@ class OpenCvRenderService implements RenderService {
         ),
       };
 
-  Future<(Uint8List, RenderPlan)> _decode(ProjectImage image) async {
+  /// The original's bytes, with its edits.
+  Future<(Uint8List, Edits)> _original(ProjectImage image) async {
     final extension = extensionForMimeType[image.mimeType];
     if (extension == null) {
       throw UnsupportedImageException('Unknown type ${image.mimeType}');
     }
     final bytes = await _files.blobFile(image.blobId, extension).readAsBytes();
-    return decodeForRender(bytes, image.edits, maxLongEdge);
+    return (bytes, image.edits);
+  }
+
+  Future<(Uint8List, RenderPlan)> _decode((Uint8List, Edits) original) =>
+      decodeForRender(
+        original.$1,
+        original.$2,
+        maxLongEdge,
+        maxDecodeLongEdge: maxLongEdge,
+      );
+
+  /// The original's EXIF; none if it has none or it can't be read.
+  static Future<Map<String, IfdTag>> _readExif(
+    (Uint8List, Edits) original,
+  ) async {
+    try {
+      return await readExifFromBytes(original.$1);
+    } catch (_) {
+      return const {};
+    }
   }
 
   Future<File> _writeAtomically(File target, Uint8List bytes) async {
@@ -176,6 +219,7 @@ Future<Uint8List> _composeInIsolate(
   TransferableTypedData? other,
   double opacity,
   ExportGrid? grid,
+  Uint8List exif,
 ) {
   final input = TransferableTypedData.fromList([rgba]);
   return Isolate.run(() {
@@ -191,7 +235,7 @@ Future<Uint8List> _composeInIsolate(
         opacity: opacity,
         grid: grid,
       );
-      return encodeExportJpeg(layer);
+      return insertExif(encodeExportJpeg(layer), exif);
     } finally {
       layer.dispose();
     }
@@ -202,4 +246,5 @@ Future<Uint8List> _composeInIsolate(
 RenderService renderService(Ref ref) => OpenCvRenderService(
   files: ref.watch(fileStoreProvider),
   palettes: ref.watch(paletteServiceProvider),
+  clock: ref.watch(clockProvider),
 );

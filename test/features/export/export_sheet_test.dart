@@ -231,13 +231,12 @@ void main() {
         });
       });
 
-      testWidgets('saves to the Filbert album with the file name rule', (
+      testWidgets('saves to the gallery with the file name rule', (
         tester,
       ) async {
         await open(tester);
         await tap(tester, find.byKey(const ValueKey('export-gallery')));
         final saved = gallery.saved.single;
-        expect(saved.album, 'Filbert');
         expect(saved.fileName, startsWith('Harbour dusk-'));
         expect(saved.fileName, endsWith('.jpg'));
       });

@@ -1,9 +1,13 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:filbert/core/clock/clock.dart';
 import 'package:filbert/core/files/file_store.dart';
 import 'package:filbert/core/imaging/edits_hash.dart';
+import 'package:dartcv4/dartcv.dart' as cv;
+import 'package:exif/exif.dart';
 import 'package:filbert/features/export/data/render_service.dart';
+import 'package:filbert/features/export/domain/export_exif.dart';
 import 'package:filbert/features/export/domain/export_options.dart';
 import 'package:filbert/features/photos/domain/project_image.dart';
 import 'package:filbert/features/view_aids/domain/view_aids.dart';
@@ -19,6 +23,7 @@ void main() {
   late LocalFileStore files;
   late FakePaletteService palettes;
   late OpenCvRenderService service;
+  final now = DateTime.utc(2026, 12, 5, 10);
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('filbert_export');
@@ -27,7 +32,11 @@ void main() {
       cacheDir: Directory('${root.path}/cache'),
     );
     palettes = FakePaletteService();
-    service = OpenCvRenderService(files: files, palettes: palettes);
+    service = OpenCvRenderService(
+      files: files,
+      palettes: palettes,
+      clock: FakeClock(now),
+    );
   });
 
   tearDown(() => root.deleteSync(recursive: true));
@@ -141,6 +150,77 @@ void main() {
       ),
     );
     expect(await sizeOf(file), (40, 30));
+  });
+
+  group('full resolution and EXIF (m2-design §3.5)', () {
+    Future<Map<String, String>> exifOf(File jpeg) async => {
+      for (final MapEntry(:key, :value) in (await readExifFromBytes(
+        await jpeg.readAsBytes(),
+      )).entries)
+        key: value.printable,
+    };
+
+    test("the original's capture time and camera, upright", () async {
+      // Taken 2026-03-05 14:00, turned a quarter by EXIF orientation 6.
+      final image = await stored('orientation_6.jpg', width: 30, height: 40);
+      final file = await service.export(image, const ExportOptions());
+      expect(await sizeOf(file), (30, 40));
+      final exif = await exifOf(file);
+      expect(exif['Image Orientation'], 'Horizontal (normal)');
+      expect(exif['EXIF DateTimeOriginal'], '2026:03:05 14:00:00');
+      expect(exif['EXIF OffsetTimeOriginal'], isNull, reason: 'none given');
+      expect(exif['Image Software'], 'Filbert');
+      expect(exif['EXIF ExifImageWidth'], '30');
+      expect(exif['EXIF ExifImageLength'], '40');
+      expect(exif.keys.where((k) => k.startsWith('GPS')), isEmpty);
+    });
+
+    test('the time zone is kept', () async {
+      final image = await stored('orientation_1_offset.jpg');
+      final exif = await exifOf(
+        await service.export(image, const ExportOptions()),
+      );
+      expect(exif['EXIF DateTimeOriginal'], '2026:11:14 09:30:00');
+      expect(exif['EXIF OffsetTimeOriginal'], '+02:00');
+    });
+
+    test('without a capture time, dated when exported', () async {
+      final image = await stored('no_exif.jpg');
+      final exif = await exifOf(
+        await service.export(image, const ExportOptions(tone: ToneAid.gray)),
+      );
+      expect(exif['EXIF DateTimeOriginal'], exifDateTime(now.toLocal()));
+      expect(
+        exif['EXIF OffsetTimeOriginal'],
+        exifOffset(now.toLocal().timeZoneOffset),
+      );
+    });
+
+    test('larger than a preview: the full size, not 4096 or 6000', () async {
+      const w = 7000, h = 40;
+      final mat = cv.Mat.zeros(h, w, cv.MatType.CV_8UC3);
+      final (ok, bytes) = cv.imencode('.jpg', mat);
+      mat.dispose();
+      expect(ok, isTrue);
+      final source = File('${root.path}/wide.jpg')..writeAsBytesSync(bytes);
+      await files.putBlob('blob-wide', 'jpg', source);
+      final image = ProjectImage(
+        id: 'image-wide',
+        projectId: 'p',
+        blobId: 'blob-wide',
+        mimeType: 'image/jpeg',
+        width: w,
+        height: h,
+        origin: ImageOrigin.device,
+        capturedAt: null,
+        edits: Edits.none,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+        updatedByDeviceId: 'd',
+      );
+      final file = await service.export(image, const ExportOptions());
+      expect(await sizeOf(file), (w, h));
+    });
   });
 
   test('clearExports removes them', () async {

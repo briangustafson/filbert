@@ -33,7 +33,7 @@ class FakeRenderService implements RenderService {
 }
 
 class FakeGallerySaver implements GallerySaver {
-  final saved = <({String path, String album, String fileName})>[];
+  final saved = <({String path, String fileName})>[];
   GallerySaveFailure? failNext;
 
   /// False to act as macOS, which has no gallery.
@@ -41,17 +41,13 @@ class FakeGallerySaver implements GallerySaver {
   bool available = true;
 
   @override
-  Future<void> save(
-    File file, {
-    required String album,
-    required String fileName,
-  }) async {
+  Future<void> save(File file, {required String fileName}) async {
     final failure = failNext;
     if (failure != null) {
       failNext = null;
       throw GallerySaveException(failure);
     }
-    saved.add((path: file.path, album: album, fileName: fileName));
+    saved.add((path: file.path, fileName: fileName));
   }
 }
 

@@ -9,7 +9,8 @@ import 'gallery_saver.dart';
 part 'export_destination.g.dart';
 
 enum ExportDestinationKind {
-  /// The phone's photo gallery (Android, m2-design §3.5).
+  /// The phone's photo gallery: the camera's folder on Android (m2-design
+  /// §3.5).
   gallery,
 
   /// A file the user picks in a save dialog (the Mac, m3-design §3.5).
@@ -31,9 +32,6 @@ abstract interface class ExportDestination {
   Future<void> save(File file, String location);
 }
 
-/// The gallery album exports go to.
-const galleryAlbum = 'Filbert';
-
 class GalleryExportDestination implements ExportDestination {
   const GalleryExportDestination(this._gallery);
 
@@ -47,7 +45,7 @@ class GalleryExportDestination implements ExportDestination {
 
   @override
   Future<void> save(File file, String location) =>
-      _gallery.save(file, album: galleryAlbum, fileName: location);
+      _gallery.save(file, fileName: location);
 }
 
 /// Opens a save dialog: the path chosen, or null if cancelled.

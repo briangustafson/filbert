@@ -21,6 +21,7 @@ import 'dart:typed_data';
 import 'package:canvas_detect/canvas_detect.dart';
 import 'package:canvas_detect/safe_cv.dart' as safe_cv;
 import 'package:dartcv4/dartcv.dart' as cv;
+import 'package:filbert/core/clock/clock.dart';
 import 'package:filbert/core/files/file_store.dart';
 import 'package:filbert/features/autocrop/canvas_detection.dart';
 import 'package:filbert/features/export/data/render_service.dart';
@@ -197,8 +198,8 @@ Future<void> _benchmarkPalette(FileStore files) async {
   }
 }
 
-/// Full-resolution exports (capped at 6000 px) of the 12 MP and 48 MP
-/// photos, with the aids that cost most: each tone aid, then Values with
+/// Full-resolution exports of the 12 MP and 48 MP photos, and a 108 MP one
+/// reduced to the export limit (8192 px, m2-design §5.4), with the aids that cost most: each tone aid, then Values with
 /// Compare (a second photo of the same size) and a grid. Peak memory is the
 /// process's resident set, sampled while each export runs. Palettes are
 /// computed beforehand, as the live view will have done.
@@ -207,7 +208,14 @@ Future<void> _benchmarkExport(Directory root, FileStore files) async {
     files: files,
     renderer: OpenCvImageRenderer(files: files),
   );
-  for (final (label, w, h) in [('12 MP', 4000, 3000), ('48 MP', 8000, 6000)]) {
+  for (final (label, w, h) in [
+    ('12 MP', 4000, 3000),
+    ('48 MP', 8000, 6000),
+    ('108 MP', 12000, 9000),
+  ]) {
+    final source = File('${root.path}/bench-$w.jpg');
+    if (!source.existsSync()) source.writeAsBytesSync(_syntheticJpeg(w, h));
+    await files.putBlob('bench-$w', 'jpg', source);
     final otherId = 'bench-other-$w';
     await files.putBlob(otherId, 'jpg', File('${root.path}/bench-$w.jpg'));
     final other = _image(otherId, Edits.none, 0, w: w, h: h);
@@ -233,7 +241,11 @@ Future<void> _benchmarkExport(Directory root, FileStore files) async {
         final image = _image('bench-$w', Edits.none, run, w: w, h: h);
         await palettes.palette(image, 16);
         await files.clearExports();
-        final service = OpenCvRenderService(files: files, palettes: palettes);
+        final service = OpenCvRenderService(
+          files: files,
+          palettes: palettes,
+          clock: const SystemClock(),
+        );
         final baseline = ProcessInfo.currentRss;
         var peak = baseline;
         final sampler = Timer.periodic(const Duration(milliseconds: 10), (_) {
