@@ -290,7 +290,7 @@ Web is still "app only": it is served as static files with no backend. Hosting c
 
 ### 8.3 Ask AI (M4) — hand-off mode
 
-1. User picks a built-in prompt or writes their own; optionally includes the reference photo, the project start notes and its size. (No viewing aids: the photos go as they are, with their crop; m4-design §1.)
+1. User picks a built-in prompt or writes their own; optionally includes the reference photo, the project notes and its size. (No viewing aids: the photos go as they are, with their crop; m4-design §1.)
 2. Filbert renders the image(s) and composes the prompt text.
 3. Hand-off:
    - **Android / iOS**: share sheet with images + text, so the user picks the Claude or ChatGPT app (or any other). The prompt is also copied, since some apps drop the text (the Claude Android app does).
@@ -346,7 +346,7 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 - App skeleton: Flutter project, Riverpod, Drift, routing, theme, CI.
 - Sync-ready data model from day one: UUIDv7 ids, timestamps, tombstones, `schemaVersion`, device id (sync itself comes in M3).
 - Project list; create, rename, and delete projects.
-- Project setup: name (date default with numbering), size or aspect ratio (common presets + custom), start notes.
+- Project setup: name (date default with numbering), size or aspect ratio (common presets + custom), notes.
 - Select a reference photo (device or camera, or none); add more photos to a project; delete photos.
 - Full-screen photo screen with minimal UI and a menu.
 - Manual crop/rotate: defaults to the project's aspect ratio; common ratios and freeform.
@@ -378,7 +378,7 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 ### M4 — Ask AI (hand-off)
 
 - Built-in prompt library + custom prompts (synced).
-- Include reference / start notes / size options (no viewing aids).
+- Include reference / notes / size options (no viewing aids).
 - Hand-off via share sheet with clipboard and URL fallbacks per platform (§8.3).
 - `AiProvider` interface in place for future API-key mode.
 - Detailed design: [m4-design.md](milestones/m4-design.md). Paste AI response and viewing aids on sent photos were dropped (2026-12-02). Built 2026-12-04.

@@ -261,7 +261,7 @@ class _AskAiSheetState extends ConsumerState<AskAiSheet> {
                         if (notes.isNotEmpty)
                           _include(
                             'notes',
-                            'Start notes',
+                            'Notes',
                             _withNotes,
                             (on) => _withNotes = on,
                           ),

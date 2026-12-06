@@ -129,14 +129,14 @@ void main() {
     });
   });
 
-  group('start notes', () {
+  group('notes', () {
     testWidgets('collapsed placeholder, expand, and auto-save after typing', (
       tester,
     ) async {
       await pumpProject(tester);
-      expect(find.text('Add start notes'), findsOneWidget);
+      expect(find.text('Add notes'), findsOneWidget);
 
-      await tester.tap(find.text('Add start notes'));
+      await tester.tap(find.text('Add notes'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Warm ground');
       await tester.pump(const Duration(milliseconds: 300));
@@ -151,7 +151,7 @@ void main() {
       tester,
     ) async {
       await pumpProject(tester);
-      await tester.tap(find.text('Add start notes'));
+      await tester.tap(find.text('Add notes'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Limited palette');
 
@@ -166,7 +166,7 @@ void main() {
 
     testWidgets('tapping outside saves and collapses', (tester) async {
       await pumpProject(tester);
-      await tester.tap(find.text('Add start notes'));
+      await tester.tap(find.text('Add notes'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Thin layers');
 
@@ -179,7 +179,7 @@ void main() {
 
     testWidgets('saves pending notes when leaving the screen', (tester) async {
       await pumpProject(tester);
-      await tester.tap(find.text('Add start notes'));
+      await tester.tap(find.text('Add notes'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Unfinished thought');
 

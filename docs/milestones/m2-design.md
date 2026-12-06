@@ -36,7 +36,7 @@ Agreed with Brian on 2026-11-17.
 | Aid controls | A **bottom toolbar** shown with the chrome: Grid · Gray · Values · Colors · Compare. Tap toggles; the active aid's settings sit in a small panel above the bar. |
 | Compare | **Overlay only**: the other photo drawn over this one, stretched to the same frame, with an opacity slider. Default photo: the reference. |
 | What's remembered | Aid **settings** per project (synced from M3), **including which aids are on** (changed 2026-11-18, after M2: they stay on until turned off, rather than resetting when leaving the photo screen). Which panel is open is per visit. |
-| Grid | **Divisions** (rows × columns) for any project, or **spacing** (e.g. every 2 in) when the project has a physical size. Optional diagonals. Color white / black / gray / red; width thin / medium / thick. |
+| Grid | **Divisions** (rows × columns, square by default) for any project, or **spacing** (e.g. every 2 in) when the project has a physical size. Optional diagonals. Color white / black / gray / red (default gray); width thin / medium / thick. |
 | Gallery | Android: the camera's folder, DCIM/Camera, through MediaStore (a channel in `MainActivity.kt`), so exports show in the photo timeline like the camera's photos; package **`gal`** kept for iOS. (Was `gal` into a "Filbert" album under Pictures until 2026-12-05.) |
 | Export | One **Export…** menu item: an Include checklist preset to what's on screen, then Save to gallery or Save as new image. |
 | Live rendering | GPU fragment shader over the preview (HLD §5.2); export recomputes the same math on the CPU with OpenCV (§5.3). |
@@ -64,7 +64,7 @@ Agreed with Brian on 2026-11-17.
 
 | Aid | Panel |
 |---|---|
-| Grid | Mode: **Divisions** (rows, columns: 1–20 each, default 4 × 4) or **Spacing** (only when the project has a physical size: a length in the project's unit, default 2 in / 5 cm). Diagonals on/off. Color (white, black, gray, red; default white). Width (thin, medium, thick; default thin). |
+| Grid | Mode: **Divisions** (**Square**, the default: square cells fitted to the photo, §3.3; or rows, columns: 1–20 each) or **Spacing** (only when the project has a physical size: a length in the project's unit, default 2 in / 5 cm). Diagonals on/off. Color (white, black, gray, red; default gray, white until 2026-12-06). Width (thin, medium, thick; default thin). |
 | Gray | No panel (nothing to adjust). |
 | Values | Bands: stepper 2–9, default 5; a strip showing the band grays. |
 | Colors | Colors: stepper 2–16, default 8; the palette as swatches, ordered dark to light. A spinner on the swatches while the palette computes (≈ 0.1–0.3 s). |
@@ -76,6 +76,8 @@ Panels are compact (one or two rows) so most of the photo stays visible; on a na
 
 - Drawn over the edited photo, which is assumed to be the canvas (crop or auto-crop first).
 - **Divisions**: rows × columns of equal cells.
+  - **Square** (default since 2026-12-06; was 4 × 4): 4 cells (3 lines) across the photo's shorter side, and along the longer side the count that comes closest to square cells (4 × short ÷ long side, rounded; at most 20). So the counts follow each photo's shape: 4 × 5 on a 3:4 photo, 4 × 6 on 2:3, 4 × 7 on 16:9. The panel's **Square** pill turns it on and off; the Rows and Columns steppers show the counts it worked out, and changing one fixes both at what is shown, with that change. Exports use the same layout.
+  - A grid saved before 2026-12-06 that was still at the old defaults (white 4 × 4 divisions, thin, no diagonals) reads as the new defaults; a grid someone had set keeps its rows, columns and color.
 - **Spacing**: square cells of the given length, computed from the project's physical width (cell px = photo width px × spacing ÷ canvas width). The canvas's longer side goes with the photo's longer side, so a portrait canvas photographed in landscape still gets cells of the right size (T6). Lines start at the top-left corner; the last row and column may be partial. If the photo's proportions differ from the canvas's by more than 2% (not cropped to the project's size), the squares still use the width, and the panel says "Crop to the project's size for an exact grid." A project without a physical size shows a saved spacing grid as divisions.
 - **Spacing steps** (panel): half inches or whole centimetres, from one step up to the canvas's shorter side.
 - **Diagonals**: both diagonals of every cell.
@@ -129,8 +131,8 @@ One row per project that has changed an aid setting. Common columns (`id` UUIDv7
 ```json
 {
   "v": 1,
-  "grid": { "mode": "divisions", "rows": 4, "cols": 4, "spacing": 2.0,
-            "diagonals": false, "color": "white", "width": "thin" },
+  "grid": { "mode": "divisions", "square": true, "rows": 4, "cols": 4,
+            "spacing": 2.0, "diagonals": false, "color": "gray", "width": "thin" },
   "values": { "bands": 5 },
   "colors": { "count": 8 },
   "compare": { "imageId": "0193…", "opacity": 0.5 },

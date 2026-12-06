@@ -13,7 +13,7 @@ M1 delivers a local-only Android app in which a painter can create projects, add
 
 - Flutter project skeleton, CI, Pub workspace with `packages/canvas_detect`.
 - Project list; create (instant, with defaults), rename, edit setup, delete (after a confirm).
-- Project setup fields: name, size or aspect ratio, start notes — all optional and editable at any time.
+- Project setup fields: name, size or aspect ratio, notes ("start notes" until 2026-12-06) — all optional and editable at any time.
 - Reference photo slot; add photos from the system camera or device photo picker; delete photos.
 - Full-screen photo screen with minimal chrome and an M1 menu.
 - Manual crop/rotate (project ratio by default; presets; freeform; fine rotation).
@@ -85,13 +85,14 @@ Routes use ids only, so they stay valid across renames and can be deep-linked la
 
 ### 3.3 Project screen
 
-- **Header**: name (tap to edit inline); size/ratio chip (tap opens the size picker); start notes (collapsed preview, tap to expand/edit). Edits save automatically.
+- **Header**: name (tap to edit inline); size/ratio chip (tap opens the size picker); **Notes** (collapsed preview, tap to expand/edit). Edits save automatically.
   - Name saves on Enter, on tapping outside, or on leaving the screen; a blank name restores the previous one.
-  - Start notes save 600 ms after typing stops and immediately on tapping outside or leaving the screen. Each save bumps `updatedAt`, so the project moves to the top of the list.
+  - Notes save 600 ms after typing stops and immediately on tapping outside or leaving the screen. Each save bumps `updatedAt`, so the project moves to the top of the list.
   - **Delete project** (overflow) uses the same confirm as the list, then returns to the list.
   - A missing or deleted project shows "This project no longer exists" with a way back.
 - **Reference slot**: empty state with **Add reference** (Take photo / Choose from device). When filled: thumbnail; tap opens the photo screen; menu has Replace and Remove. Remove clears the pointer but keeps the image in the project (it moves to the photo grid). Replace keeps the old image in the grid. Deleting the reference image keeps the pointer, so a restore (from sync) brings it back as the reference; while it is deleted the slot shows as empty, and setting a new reference in the meantime wins (the restored image then goes to the grid).
 - **Photos grid**: every live image except the current reference, newest first. Tap opens the photo screen.
+- **Photos list** (added 2026-12-06): a grid/list button in the Photos heading switches to a list, remembered on the device for every project (`app_meta.photos_view`). Each row is a thumbnail and when the photo was taken, as "Jan 5, 2026 5:13 PM" (the time follows the device's 12/24-hour setting); a photo without a capture time shows when it was added ("Added …"). The list is sorted by that time, most recent first (the grid stays in the order photos were added). Swiping a row left asks "Delete this photo?" and deletes it; Cancel puts the row back. Tap opens the photo screen, which swipes in the grid's order.
 - **Add photo** (FAB): bottom sheet with Take photo / Choose from device (multi-select).
 - Overflow: Delete project.
 - Implementation notes (T8):
@@ -177,7 +178,7 @@ Implementation notes (T14):
   - **Geometry** (`lib/core/imaging/crop_geometry.dart`, pixel space of the original): the screen shows the photo straightened (rotated clockwise by the angle) and then turned by `quarterTurns`; the crop is an axis-aligned rectangle there. Apply stores its corners in the original (a rotated rectangle, ordered as the warp sees them) plus `quarterTurns`, and `output` when ratio-locked. The whole, unrotated photo is stored as no crop. Reopening reads the quad back (angle from its top edge); a quad that isn't a straightened rectangle within ±45° (a perspective crop) can't be shown, so the screen starts from the whole photo with a hint that Apply replaces it.
   - The crop must stay inside the tilted photo and inside the unrotated frame, each grown by half on every side when dragged past the edges (above). Straightening shrinks a crop that's inside the photo about its centre as needed, and lets it grow back within the same slider gesture; a crop already past the edges keeps its size, within the limit. The photo is no longer clipped to the frame on screen.
   - **Handles:** corners (32 dp reach), edges (24 dp), inside = move; drags are measured from the touch-down point. Freeform: a corner moves its two edges, an edge only itself; moves and freeform resizes slide along an edge they hit. Locked: a corner keeps the opposite corner fixed; an edge keeps the opposite edge fixed and grows around the dragged edge's middle. Minimum crop 48 dp.
-  - **Aspect lock:** chips for Project (if the project has a size or ratio), Original (the photo's own ratio), Freeform, and the ratio presets. A preset takes the current crop's orientation; a portrait/landscape button flips a non-square lock. Default: the project's ratio as stored (it describes the painting as seen, so it applies to the displayed photo), else Freeform; an uncropped photo opens with the largest crop of the default proposed.
+  - **Aspect lock:** chips for Project (if the project has a size or ratio), Original (the photo's own ratio), Freeform, and the ratio presets. A preset takes the current crop's orientation; a portrait/landscape button flips a non-square lock. The chip you tap stays selected while the crop has its ratio, even if another chip has the same one (e.g. 3:4 on a 3:4 photo; changed 2026-12-06, when the first match won, so Original showed); flipping keeps it. Original matches only in the photo's own orientation; Project and the presets match either way round. Default: the project's ratio as stored (it describes the painting as seen, so it applies to the displayed photo), else Freeform; an uncropped photo opens with the largest crop of the default proposed.
   - Rotate 90° turns the photo, the crop and the lock together. Reset returns to unstraightened, unturned, with the default proposed.
   - Pinch/pan of the photo underneath is deferred (see m1-tasks, later ideas).
   - Verified on the emulator: crop + straighten → Apply renders exactly the region shown; Undo / Redo / Revert from the photo menu; reopening shows the saved crop and angle.
@@ -205,7 +206,7 @@ Implementation notes (T14):
 - Units: Automatic (locale) / Inches / Centimeters.
 - About (version, licenses).
 - Implementation notes (T14):
-  - Stored in `app_meta` (`auto_crop_on_add` `true`/`false`, `units` `auto`/`in`/`cm`) through `SettingsStore` (`lib/core/settings/`); `appSettingsProvider` watches them, so changes apply at once. Missing or unknown values read as the defaults.
+  - Stored in `app_meta` (`auto_crop_on_add` `true`/`false`, `units` `auto`/`in`/`cm`, `photos_view` `grid`/`list`) through `SettingsStore` (`lib/core/settings/`); `appSettingsProvider` watches them, so changes apply at once. Missing or unknown values read as the defaults.
   - **Units** applies to new physical sizes (the size picker's default unit, §3.4); **Automatic** is the device region (inches in the US, Liberia and Myanmar, else centimeters). Existing sizes keep their own unit.
   - Units is a row showing the current choice, opening a dialog with the three options. **About Filbert** opens Flutter's About dialog with the version (`package_info_plus`) and **View licenses**.
 
@@ -260,7 +261,7 @@ Implementation notes (T10):
 - Every change to `edits_json` stamps the image (`updated_at`, `updated_by_device_id`) but not the project, so editing doesn't reorder the project list (as with deleting a photo).
 - History survives deleting and restoring the image. Rows of purged images are not removed yet (local-only and small).
 
-**`app_meta`** (local only, key/value): `device_id` (UUIDv7, created on first launch), `device_name`, `auto_crop_on_add`, `units`, `last_purge_at` (epoch ms of the last purge run, §4.4), `pending_capture` (JSON target of an open camera session, §3.6).
+**`app_meta`** (local only, key/value): `device_id` (UUIDv7, created on first launch), `device_name`, `auto_crop_on_add`, `units`, `photos_view`, `last_purge_at` (epoch ms of the last purge run, §4.4), `pending_capture` (JSON target of an open camera session, §3.6).
 
 Drift schema version starts at 1. A migration test harness (Drift's schema dumps + `SchemaVerifier`) is set up in M1 even though there are no migrations yet.
 

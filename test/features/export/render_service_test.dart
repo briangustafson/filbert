@@ -237,7 +237,7 @@ void main() {
     test('fromAids takes only the aids that are on', () {
       const prefs = ViewPrefs(
         values: ValuesPrefs(bands: 7),
-        grid: GridPrefs(rows: 3),
+        grid: GridPrefs(square: false, rows: 3),
         compare: ComparePrefs(opacity: 0.25),
       );
       final o = ExportOptions.fromAids(
@@ -246,7 +246,7 @@ void main() {
       );
       expect(
         (o.tone, o.bands, o.grid, o.compareWith),
-        (ToneAid.valueBands, 7, const GridPrefs(rows: 3), null),
+        (ToneAid.valueBands, 7, const GridPrefs(square: false, rows: 3), null),
       );
       expect(o.hasAids, isTrue);
       expect(o.without(tone: true, grid: true).hasAids, isFalse);

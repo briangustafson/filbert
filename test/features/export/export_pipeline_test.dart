@@ -196,7 +196,15 @@ void main() {
     final out = _layer(hues);
     compose(
       out,
-      grid: _grid(const GridPrefs(rows: 3, cols: 4, diagonals: true)),
+      grid: _grid(
+        const GridPrefs(
+          square: false,
+          rows: 3,
+          cols: 4,
+          diagonals: true,
+          color: GridColor.white,
+        ),
+      ),
     );
     _expectGolden(out, 'grid_divisions');
     out.dispose();
@@ -228,7 +236,7 @@ void main() {
       out,
       other: other.data,
       opacity: 0.3,
-      grid: _grid(const GridPrefs(color: GridColor.black)),
+      grid: _grid(const GridPrefs(square: false, color: GridColor.black)),
     );
     _expectGolden(out, 'everything');
     out.dispose();

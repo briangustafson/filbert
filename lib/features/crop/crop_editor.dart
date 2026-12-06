@@ -107,6 +107,12 @@ class CropEditor extends ChangeNotifier {
   /// The locked ratio as displayed; null for freeform.
   CropAspect? get aspect => _aspect;
 
+  /// The ratio button last chosen (e.g. "3:4" or "Original"), so it shows
+  /// as selected even when another button has the same ratio; null when
+  /// none has been chosen since the crop screen opened or Reset.
+  String? get aspectChoice => _aspectChoice;
+  String? _aspectChoice;
+
   /// The edits Apply would save.
   Edits get edits => _frame.toEdits(_rect, aspect: _aspect);
 
@@ -114,8 +120,9 @@ class CropEditor extends ChangeNotifier {
 
   /// Locks to [aspect] (null: freeform). Locking keeps the crop's centre and
   /// makes it as large as fits.
-  void setAspect(CropAspect? aspect) {
+  void setAspect(CropAspect? aspect, {String? choice}) {
     _aspect = aspect;
+    _aspectChoice = choice;
     if (aspect != null) {
       _rect = _frame.largest(aspect, center: _rect.center);
     }
@@ -126,7 +133,7 @@ class CropEditor extends ChangeNotifier {
   void flipAspect() {
     final a = _aspect;
     if (a == null || a.isSquare) return;
-    setAspect(a.flipped);
+    setAspect(a.flipped, choice: _aspectChoice);
   }
 
   // --- Straighten and turn ---
@@ -168,6 +175,7 @@ class CropEditor extends ChangeNotifier {
   void reset() {
     _frame = resetFrame;
     _aspect = defaultAspect;
+    _aspectChoice = null;
     _rect = _frame.largest(defaultAspect);
     notifyListeners();
   }

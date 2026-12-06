@@ -9,6 +9,7 @@ void main() {
   const custom = ViewPrefs(
     grid: GridPrefs(
       mode: GridMode.spacing,
+      square: false,
       rows: 3,
       cols: 6,
       spacing: 1.5,
@@ -27,17 +28,45 @@ void main() {
   test('defaults (m2-design §3)', () {
     const d = ViewPrefs.defaults;
     expect(d.grid.mode, GridMode.divisions);
+    expect(d.grid.square, isTrue);
     expect((d.grid.rows, d.grid.cols), (4, 4));
     expect(d.grid.spacing, isNull);
     expect(d.grid.spacingIn(LengthUnit.inches), 2);
     expect(d.grid.spacingIn(LengthUnit.centimeters), 5);
     expect(d.grid.diagonals, isFalse);
-    expect(d.grid.color, GridColor.white);
+    expect(d.grid.color, GridColor.gray);
     expect(d.grid.width, GridLineWidth.thin);
     expect(d.values.bands, 5);
     expect(d.colors.count, 8);
     expect(d.compare.imageId, isNull);
     expect(d.compare.opacity, 0.5);
+  });
+
+  group('saved before square grids', () {
+    Map<String, Object?> old({String color = 'white', int rows = 4}) => {
+      'v': 1,
+      'grid': {
+        'mode': 'divisions',
+        'rows': rows,
+        'cols': 4,
+        'diagonals': false,
+        'color': color,
+        'width': 'thin',
+      },
+    };
+
+    test('a grid left at the old defaults takes the new ones', () {
+      expect(parse(old()).grid, const GridPrefs());
+    });
+
+    test('a grid someone set keeps its rows, columns and color', () {
+      final g = parse(old(rows: 6)).grid;
+      expect(
+        (g.square, g.rows, g.cols, g.color),
+        (false, 6, 4, GridColor.white),
+      );
+      expect(parse(old(color: 'red')).grid.square, isFalse);
+    });
   });
 
   test('round-trips through JSON', () {
@@ -53,6 +82,7 @@ void main() {
       'v': 1,
       'grid': {
         'mode': 'spacing',
+        'square': false,
         'rows': 3,
         'cols': 6,
         'spacing': 1.5,
@@ -80,7 +110,7 @@ void main() {
         'compare': {'opacity': 0.8},
       }),
       ViewPrefs(
-        grid: const GridPrefs(rows: 6),
+        grid: const GridPrefs(square: false, rows: 6),
         compare: const ComparePrefs(opacity: 0.8),
       ),
     );
@@ -146,7 +176,7 @@ void main() {
     expect(
       p,
       const ViewPrefs(
-        grid: GridPrefs(rows: 1, cols: 20),
+        grid: GridPrefs(square: false, rows: 1, cols: 20),
         values: ValuesPrefs(bands: 9),
         colors: ColorsPrefs(count: 2),
         compare: ComparePrefs(opacity: 1),
@@ -160,7 +190,7 @@ void main() {
         'compare': {'imageId': '', 'opacity': -1},
       }),
       const ViewPrefs(
-        grid: GridPrefs(rows: 5),
+        grid: GridPrefs(square: false, rows: 5),
         compare: ComparePrefs(opacity: 0),
       ),
     );

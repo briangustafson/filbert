@@ -81,7 +81,7 @@ The same routes and screens as the phone. Width breakpoints follow Material's wi
 | Width | Changes |
 |---|---|
 | < 600 dp (compact) | As the phone |
-| 600–839 dp (medium) | The project list and photo grid already add columns as the window widens; photo thumbnails grow from 140 to 180 dp. The project header (name, size, start notes) and Settings are capped at 640 dp and centred; the photo grid stays full width. Bottom sheets become centred dialogs (480 dp wide) |
+| 600–839 dp (medium) | The project list and photo grid already add columns as the window widens; photo thumbnails grow from 140 to 180 dp. The project header (name, size, notes) and Settings are capped at 640 dp and centred; the photo grid stays full width. Bottom sheets become centred dialogs (480 dp wide) |
 | ≥ 840 dp (expanded) | Above, plus the photo screen docks an open aid panel at the right (320 dp, over the photo, below the top bar); tapping the photo or Back still closes it |
 
 - The Mac's minimum window (800 × 600) is medium, so the Mac never shows the phone layout. Widget tests run at 800 × 600 by default, so most tests see it too.

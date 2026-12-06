@@ -20,7 +20,7 @@ import 'proportion_shape.dart';
 import 'size_picker.dart';
 import 'start_notes_field.dart';
 
-/// A project: header (name, size, start notes), reference slot, and photo
+/// A project: header (name, size, notes), reference slot, and photo
 /// grid (m1-design §3.3).
 class ProjectScreen extends ConsumerWidget {
   const ProjectScreen({super.key, required this.projectId});

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Start notes: a collapsed preview that expands into a multi-line field.
+/// Notes: a collapsed preview that expands into a multi-line field.
 /// Saves 600 ms after typing stops, and immediately when focus leaves the
 /// field or the screen closes.
 class StartNotesField extends StatefulWidget {
@@ -76,7 +76,7 @@ class _StartNotesFieldState extends State<StartNotesField> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final label = Text('Start notes', style: theme.textTheme.labelLarge);
+    final label = Text('Notes', style: theme.textTheme.labelLarge);
     if (_expanded) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -113,7 +113,7 @@ class _StartNotesFieldState extends State<StartNotesField> {
             label,
             const SizedBox(height: 4),
             Text(
-              empty ? 'Add start notes' : widget.notes,
+              empty ? 'Add notes' : widget.notes,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(

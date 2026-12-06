@@ -7,6 +7,9 @@ abstract final class AppMetaKeys {
   static const deviceName = 'device_name';
   static const autoCropOnAdd = 'auto_crop_on_add';
   static const units = 'units';
+
+  /// How a project's photos are shown: `grid` (default) or `list`.
+  static const photosView = 'photos_view';
   static const lastPurgeAt = 'last_purge_at';
   static const pendingCapture = 'pending_capture';
 
