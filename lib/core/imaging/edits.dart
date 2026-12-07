@@ -117,11 +117,7 @@ class CropEdit {
       }
       const lo = -maxOutside, hi = 1 + maxOutside;
       if (p.x < lo || p.x > hi || p.y < lo || p.y > hi) {
-        throw ArgumentError.value(
-          p,
-          'quad',
-          'Corners must be within $lo–$hi',
-        );
+        throw ArgumentError.value(p, 'quad', 'Corners must be within $lo–$hi');
       }
     }
     // With y pointing down, TL → TR → BR → BL turns the same way at every

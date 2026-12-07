@@ -75,10 +75,7 @@ void _fillOutside(
     borderValue: cv.Scalar.all(255),
   );
   try {
-    warped.setTo(
-      cv.Scalar.all(CropEdit.outsideFill.toDouble()),
-      mask: outside,
-    );
+    warped.setTo(cv.Scalar.all(CropEdit.outsideFill.toDouble()), mask: outside);
   } finally {
     mask.dispose();
     outside.dispose();

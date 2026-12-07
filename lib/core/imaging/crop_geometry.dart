@@ -234,9 +234,7 @@ class CropFrame {
   /// drags, so a handle stops at the edge instead of the crop jumping.
   CropRect toward(CropRect from, CropRect to, {bool outside = false}) {
     if (contains(to, outside: outside)) return to;
-    final t = _searchMax(
-      (t) => contains(from.lerp(to, t), outside: outside),
-    );
+    final t = _searchMax((t) => contains(from.lerp(to, t), outside: outside));
     return from.lerp(to, t);
   }
 
