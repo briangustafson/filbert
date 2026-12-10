@@ -24,5 +24,3 @@ dart run build_runner build
 flutter analyze
 flutter test
 ```
-
-(The Flutter project is created by the first M1 task.)
