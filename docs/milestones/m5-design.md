@@ -103,7 +103,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 - **Save PDF…** and **Print…** build the PDF (`buildPrintPdf`) and hand it to `PrintService`. Save PDF… asks where first (a save dialog in the last export folder, else Documents, named "<project name> print.pdf"; the folder is remembered as Export's is), so a cancelled dialog builds nothing.
 - More than 100 sheets asks first: "This print needs N pages. Save anyway?" (Print anyway?).
 - While building: "Preparing pages…" with a progress bar. A failure: "Couldn't prepare the pages." Both buttons wait for a downloading original, as Export does (m3-design §6.5).
-- Until T4, Print… says "Printing comes in the next update."
+- Print… opens the Mac's print dialog once the pages are ready (§5.2).
 
 ---
 
@@ -147,8 +147,8 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 
 ### 5.2 Print…
 
-- `Printing.layoutPdf` with the PDF and the paper format; the Mac's print dialog opens with its own preview. Needs the `com.apple.security.print` entitlement (Debug and Release).
-- While the PDF is built: "Preparing pages…" with a progress bar; Cancel stops it.
+- `Printing.layoutPdf` with the PDF and the paper in the layout's orientation, in points and without margins (they're drawn on the pages), `dynamicLayout: false` (the pages aren't laid out again if the paper is changed in the dialog); the Mac's print dialog opens with its own preview. Needs the `com.apple.security.print` entitlement (Debug and Release).
+- While the PDF is built: "Preparing pages…" with a progress bar and **Cancel**. Cancel returns to the screen at once; the render and the build (in an isolate, which can't be stopped part way) finish in the background and are dropped.
 
 ### 5.3 Save PDF…
 
@@ -156,7 +156,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 
 ### 5.4 Failures
 
-- Rendering or building fails: "Couldn't prepare the pages." (OK). The print dialog cancelled: nothing said.
+- Rendering or building fails: "Couldn't prepare the pages." (OK). The print dialog fails to open: "Couldn't open the print dialog."; writing the file fails: "Couldn't save the PDF.". The print dialog cancelled: nothing said.
 
 ---
 
@@ -170,7 +170,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 | `PrintSheets` | Layout → each sheet's drawing instructions: picture part, header, ticks, arrows, ruler, overview (§4.2–4.4, §5.1). |
 | `buildPrintPdf` (`print_pdf_builder.dart`) | Sheets + the picture's JPEG → PDF bytes, in an isolate (§5.1). |
 | `PrintSheetPainter` | Draws a sheet on a Flutter canvas: the preview and the goldens. |
-| `PrintService` (interface) | `canPrint`, `printPdf(bytes, name, paper size)`, `choosePdfLocation(name)`, `savePdf(bytes, location)`. `MacPrintService` (T3) saves with `file_selector`'s save dialog; T4 adds printing with `printing`. Tests use a fake. |
+| `PrintService` (interface) | `printPdf(bytes, name, paper size)`, `choosePdfLocation(name)`, `savePdf(bytes, location)`. `MacPrintService` prints with `printing` (T4) and saves with `file_selector`'s save dialog (T3); both dialogs can be replaced in tests. The screen's tests use a fake. |
 
 ---
 
@@ -179,7 +179,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 | Area | Test |
 |---|---|
 | Layout math | Unit tests: one page, exact fit, partial last pages, overlap, auto orientation and ties, margins and overlap limits, inches and centimetres. |
-| PDF | Unit tests on the built document: page count (with and without the overview) and size in points, one image object shared by all pages, and every line of text inside the sheet in Helvetica's widths. **Golden tests** of sheets (overview, a middle page, a one-page print with edges left out) drawn by `PrintSheetPainter` from the same `PrintSheets` as the PDF; they run in `flutter test` and CI. (Changed in T2, approved by Brian: rasterising the PDF with `Printing.raster` works only inside the Mac app, which is sandboxed from the goldens and isn't run by CI.) The real PDF is checked by eye in T4. |
+| PDF | Unit tests on the built document: page count (with and without the overview) and size in points, one image object shared by all pages, and every line of text inside the sheet in Helvetica's widths. **Golden tests** of sheets (overview, a middle page, a one-page print with edges left out) drawn by `PrintSheetPainter` from the same `PrintSheets` as the PDF, without their text; they run in `flutter test` and CI. (Text left out after T4, approved by Brian: hosts draw letters differently even in the test font, so goldens made on the Mac failed on CI's Linux; what the text says and that it fits are unit-tested.) (Changed in T2, approved by Brian: rasterising the PDF with `Printing.raster` works only inside the Mac app, which is sandboxed from the goldens and isn't run by CI.) The real PDF is checked by eye in T4. |
 | Preview | Golden test of the preview painter for a 2 × 2 tiling. |
 | Screen | Widget tests: Print… and ⌘P on the Mac only; true size only with a physical size; custom size linked to the proportions; Leave out edges and the size line; Overlap and Overview only when tiled; Include presets; settings remembered; where the preview places the pages; Save, Print, a cancelled dialog, a failure and the 100-page question with a fake service and PDF build. No preview golden: the sheets' goldens (above) cover how pages look (changed in T3, approved by Brian). |
 | Flow | **M5 flow** in `app_flow_test.dart` (macOS): open a photo, Print…, true size across pages, Save PDF; the saved PDF has the expected pages. Android flows unchanged (no Print… there). |

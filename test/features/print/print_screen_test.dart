@@ -2,6 +2,8 @@
 // modes, Leave out edges, the paper settings, Include, the preview's pages,
 // and Save PDF… / Print… with a fake service and PDF build.
 
+import 'dart:async';
+
 import 'package:filbert/app/routes.dart';
 import 'package:filbert/features/print/data/print_service.dart';
 import 'package:filbert/features/print/data/print_settings_store.dart';
@@ -369,18 +371,29 @@ void main() {
       expect(build.builds, isEmpty);
     });
 
-    testWidgets('Print… says printing comes next until it is connected', (
-      tester,
-    ) async {
+    testWidgets('Cancel while preparing drops the pages', (tester) async {
+      build.gate = Completer<void>();
       await pump(tester);
       await tester.tap(find.byKey(const ValueKey('print-print')));
+      for (var i = 0; i < 300 && build.builds.isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(find.text('Preparing pages…'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('print-cancel')));
+      await tester.pump();
+      expect(find.text('Preparing pages…'), findsNothing);
+      expect(find.byKey(const ValueKey('print-print')), findsOneWidget);
+
+      build.gate!.complete();
       await tester.pumpAndSettle();
-      expect(find.text('Printing comes in the next update.'), findsOneWidget);
-      expect(build.builds, isEmpty);
+      expect(service.printed, isEmpty);
+      expect(find.text("Couldn't prepare the pages."), findsNothing);
     });
 
     testWidgets('Print… hands the PDF to the print dialog', (tester) async {
-      service.canPrint = true;
       await pump(tester);
       await tapAndWait(tester, find.byKey(const ValueKey('print-print')));
       expect(service.printed.single.$2, 'Still life print.pdf');

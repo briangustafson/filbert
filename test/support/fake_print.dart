@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:filbert/core/units/length_unit.dart';
@@ -22,10 +23,8 @@ class FakePrintSettingsStore implements PrintSettingsStore {
 
 /// Records prints and saves; the save dialog answers [location].
 class FakePrintService implements PrintService {
-  FakePrintService({this.canPrint = false, this.location = '/tmp/out.pdf'});
+  FakePrintService({this.location = '/tmp/out.pdf'});
 
-  @override
-  bool canPrint;
   String? location;
   final dialogs = <String>[];
   final saved = <(Uint8List, String)>[];
@@ -51,9 +50,11 @@ class FakePrintService implements PrintService {
 }
 
 /// Stands in for [buildPrintPdf]: records the sheets, returns 3 bytes.
+/// [gate], when set, holds each build until it completes.
 class FakePdfBuild {
   final builds = <List<Sheet>>[];
   Object? failNext;
+  Completer<void>? gate;
 
   Future<Uint8List> call({
     required List<Sheet> sheets,
@@ -63,6 +64,7 @@ class FakePdfBuild {
     String? title,
   }) async {
     builds.add(sheets);
+    await gate?.future;
     final failure = failNext;
     if (failure != null) {
       failNext = null;

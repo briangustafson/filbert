@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/settings/app_settings.dart';
@@ -12,11 +14,9 @@ part 'print_service.g.dart';
 
 /// Where a print's PDF goes (m5-design §5): the print dialog, or a file.
 abstract interface class PrintService {
-  /// Whether [printPdf] is available (T4 connects the Mac's print dialog).
-  bool get canPrint;
-
   /// Opens the print dialog with [pdf], whose pages are [paperWidth] ×
-  /// [paperHeight] inches.
+  /// [paperHeight] inches. Completes when the dialog closes, printed or
+  /// cancelled.
   Future<void> printPdf(
     Uint8List pdf, {
     required String name,
@@ -52,16 +52,40 @@ Future<String?> _pdfSaveDialog({
   ],
 ))?.path;
 
-/// The Mac's: Save PDF… opens a save dialog in the folder Save to file last
-/// used (m3-design §3.5) and remembers the folder. Printing comes in T4.
+/// Opens the system print dialog with a PDF of pages in [format]; false if
+/// cancelled.
+typedef PrintDialog = Future<bool> Function(
+  Uint8List pdf,
+  String name,
+  PdfPageFormat format,
+);
+
+Future<bool> _printingDialog(
+  Uint8List pdf,
+  String name,
+  PdfPageFormat format,
+) => Printing.layoutPdf(
+  onLayout: (_) async => pdf,
+  name: name,
+  format: format,
+  // The pages are laid out for this paper; changing paper in the dialog
+  // doesn't lay them out again.
+  dynamicLayout: false,
+);
+
+/// The Mac's (m5-design §5.2, §5.3): Print… opens the Mac's print dialog
+/// (`printing`); Save PDF… opens a save dialog in the folder Save to file
+/// last used (m3-design §3.5) and remembers the folder.
 class MacPrintService implements PrintService {
-  MacPrintService(this._settings, {this._dialog = _pdfSaveDialog});
+  MacPrintService(
+    this._settings, {
+    this._dialog = _pdfSaveDialog,
+    this._print = _printingDialog,
+  });
 
   final SettingsStore _settings;
   final PdfSaveDialog _dialog;
-
-  @override
-  bool get canPrint => false;
+  final PrintDialog _print;
 
   @override
   Future<void> printPdf(
@@ -69,7 +93,15 @@ class MacPrintService implements PrintService {
     required String name,
     required double paperWidth,
     required double paperHeight,
-  }) => throw UnsupportedError('Printing comes in M5 T4');
+  }) async {
+    // The paper in the layout's orientation, in points, without margins:
+    // they're drawn on the pages.
+    final format = PdfPageFormat(
+      paperWidth * PdfPageFormat.inch,
+      paperHeight * PdfPageFormat.inch,
+    );
+    await _print(pdf, name, format);
+  }
 
   @override
   Future<String?> choosePdfLocation(String fileName) async {
