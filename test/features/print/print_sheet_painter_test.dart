@@ -1,7 +1,12 @@
 // Golden tests of printed sheets, drawn by the painter the preview uses from
 // the same description as the PDF (m5-design §7). Compared with the M1 render
 // tolerance (max channel difference 8, mean < 0.5), as antialiasing can
-// differ slightly between hosts. Text is in the test font.
+// differ slightly between hosts.
+//
+// Without their text: hosts draw letters differently, even in the test
+// font (the Mac's goldens failed on CI's Linux by up to 255 levels at
+// letter edges). What the text says and that it fits are tested in
+// print_sheets_test.dart and print_pdf_builder_test.dart.
 //
 // Update with: flutter test --update-goldens test/features/print/print_sheet_painter_test.dart
 
@@ -58,7 +63,16 @@ Future<(Uint8List, int, int)> _paint(
   final w = (sheet.width * _ppi).round(), h = (sheet.height * _ppi).round();
   final recorder = ui.PictureRecorder();
   PrintSheetPainter(
-    sheet: sheet,
+    sheet: Sheet(
+      width: sheet.width,
+      height: sheet.height,
+      items: [
+        for (final item in sheet.items)
+          if (item is! TextItem) item,
+      ],
+      isOverview: sheet.isOverview,
+      label: sheet.label,
+    ),
     picture: picture,
     pictureWidth: layout.pictureWidth,
     pictureHeight: layout.pictureHeight,
