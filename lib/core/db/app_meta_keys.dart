@@ -33,4 +33,7 @@ abstract final class AppMetaKeys {
 
   /// The folder Open ChatGPT last saved photos to (m4-design §5.3).
   static const aiHandoffFolder = 'ai_handoff_folder';
+
+  /// The paper settings of Print setup, as JSON (m5-design §3.5).
+  static const printPaper = 'print_paper';
 }

@@ -48,4 +48,4 @@ final class GallerySaverProvider
   }
 }
 
-String _$gallerySaverHash() => r'6d264bc12344675b9bd477fa6ef47bf66c4bffcb';
+String _$gallerySaverHash() => r'b2a073e57918760e9d5c7a497e78a68ab577d6cb';
