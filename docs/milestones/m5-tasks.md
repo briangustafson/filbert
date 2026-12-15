@@ -1,0 +1,41 @@
+# M5 Tasks — Print setup
+
+Design: [m5-design.md](m5-design.md) · Rules: [engineering-guidelines.md](../engineering-guidelines.md)
+
+Each task is roughly one PR. Workflow per task: short plan → approval → implement → tests pass and `flutter analyze` clean → tick the box. Tasks are listed in dependency order; "Depends on" names the tasks that must be merged first.
+
+## Before starting
+
+Nothing to set up. For T4 and T5: a printer the Mac can print to, Letter or A4 paper, tape and a tape measure.
+
+## Tasks
+
+- [x] **T1 — Print layout and settings**
+  - `lib/features/print/domain/`: `PrintLayout` (§4.1: page grid, each page's picture rectangle, auto orientation, limits), paper sizes, `PrintSettings` with JSON (including the optional overview page); `PrintSettingsStore` on `app_meta.print_paper` (§3.5).
+  - *Done when:* unit tests cover the cases in §7 (layout math) and the settings' JSON, defaults and unknown values.
+  - Depends on: —
+  - *Result:* `lib/features/print/domain/`: `PaperSize` (Letter, Legal, Tabloid, A4, A3, in inches), `PrintSettings` (defaults by unit: Letter and 0.5 in, or A4 and 12 mm; margin and overlap clamped to their limits; JSON per §3.5 with `overview`), `PrintLayout` (columns and rows, each page's part of the picture, auto orientation with portrait on a tie, `fitToPage`, the 1 in minimum step, `maxPages` 100, sheet count with or without the overview; row labels go on past Z as AA). With the limits as chosen, the overlap never needs reducing; the guard stays for safety. `PrintSettingsStore` on `app_meta.print_paper`, with a damaged value reading as the defaults. HLD §7, §8.5 and §11 updated (Mac only; Include like Export). 23 new tests; 895 pass. Also: three `*.g.dart` provider hashes left stale by earlier changes were regenerated.
+
+- [ ] **T2 — PDF pages**
+  - Add `pdf`. `PrintPdfBuilder` (§5.1): the optional overview page, tiled pages with labels, alignment ticks, neighbour arrows and the ruler (§4.2–4.4), the picture embedded once; built in an isolate.
+  - *Done when:* unit tests check page count, page size and the single shared image; golden images of an overview, a middle page and a one-page print (macOS, §7).
+  - Depends on: T1
+
+- [ ] **T3 — Print setup screen**
+  - Route and **Print…** in the photo menu (Mac only). Size modes (§3.2), paper (§3.3), Include (§3.4), remembered settings, the preview (§3.6); **Print…** and **Save PDF…** call a `PrintService` (§6), faked until T4.
+  - *Done when:* widget tests per §7; a preview golden; checked on the Mac by Brian for layout and feel.
+  - Depends on: T1, T2
+
+- [ ] **T4 — Print and Save PDF on the Mac**
+  - Add `printing`; `PrintingPrintService` (§5.2–5.4) with the print entitlement; progress and Cancel while the pages are built.
+  - *Done when:* Print… opens the Mac's print dialog with the pages and Save PDF… writes the file; checked by Brian printing a one-page fit-to-page print and opening a saved PDF.
+  - Depends on: T3
+
+- [ ] **T5 — M5 flow and wrap-up**
+  - M5 flow in `app_flow_test.dart` on macOS (§7); docs updated with what was built (HLD §8.5, §11).
+  - *Done when:* all flows pass on the emulator and on macOS; Brian prints a tiled true-size print, tapes it and measures it (exit criteria).
+  - Depends on: T4
+
+## Notes and later ideas
+
+- Printing on Android and iOS (low priority) and in the browser (M10): the domain and the PDF builder are platform-neutral; each needs the menu entry and its platform's print call.

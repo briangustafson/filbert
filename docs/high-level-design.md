@@ -179,7 +179,7 @@ Anything leaving the app (share, print, AI, save to gallery, "Save as new image"
 original blob + edits + selected viewing aids ──▶ full-res render ──▶ temp JPEG/PNG (or PDF) ──▶ destination
 ```
 
-- Each destination screen shows an **Include** checklist (grid, grayscale, limited colors) preset with sensible defaults: Instagram = clean color; Print = grid on if it's currently shown; AI = current view.
+- Each destination screen shows an **Include** checklist (grid, grayscale, limited colors) preset with sensible defaults: Instagram = clean color; Print = what's on screen, like Export (m5-design §3.4); AI = no aids (m4-design).
 - Renders are cached locally per (image, edits, aids) key, so repeated exports are instant. Renders are **never synced**; each device renders for itself, which keeps Drive usage small.
 - **Save as new image** persists a render as a new `derived` image record with its own blob, which then syncs like any photo.
 
@@ -309,6 +309,7 @@ Web is still "app only": it is served as static files with no backend. Hosting c
 
 ### 8.5 Printing (M5)
 
+- **macOS only** in M5 (m5-design); the web gets it with M10; Android and iOS possibly later, low priority.
 - Output is a PDF built with the `pdf` package and sent via `printing` (or saved/shared for a print shop).
 - Modes: **true size** (matches the project's physical size), **custom size**, or **fit to page**.
 - **Tiling** when the print is larger than the paper: choose paper size (Letter, Legal, Tabloid, A4, A3, …), margins, and overlap; each page gets row/column labels, alignment/crop marks, and an overview page showing the layout.
@@ -385,9 +386,11 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 
 ### M5 — Print setup
 
+- **macOS only** (2026-12-15); web with M10; Android and iOS possibly later, low priority.
 - True-size, custom-size, and fit-to-page modes.
-- Tiling across paper sizes with overlap, labels, alignment marks, overview page, scale-check ruler.
-- PDF export for print shops; print dialog on each platform.
+- Tiling across paper sizes with overlap, labels, alignment marks, an optional overview page, scale-check ruler.
+- PDF export for print shops; the Mac's print dialog.
+- Detailed design: [m5-design.md](milestones/m5-design.md).
 
 ### M6 — Share to Instagram
 

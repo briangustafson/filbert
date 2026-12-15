@@ -1,0 +1,168 @@
+// Tiling math (m5-design §4.1, §7).
+
+import 'package:filbert/core/units/length_unit.dart';
+import 'package:filbert/features/print/domain/paper_size.dart';
+import 'package:filbert/features/print/domain/print_layout.dart';
+import 'package:filbert/features/print/domain/print_settings.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  // Letter, 0.5 in margins and overlap: 7.5 × 10 in printable, steps of
+  // 7 × 9.5 in.
+  final letter = PrintSettings.defaults(LengthUnit.inches);
+  final portrait = letter.copyWith(orientation: PrintOrientation.portrait);
+
+  PrintLayout layout(double w, double h, [PrintSettings? s]) =>
+      PrintLayout.of(pictureWidth: w, pictureHeight: h, settings: s ?? letter);
+
+  group('tiling', () {
+    test('a picture that fits is one page, whatever the overlap', () {
+      final l = layout(6, 8);
+      expect((l.rows, l.cols, l.isTiled), (1, 1, false));
+      expect(l.pages.single.part, (
+        left: 0.0,
+        top: 0.0,
+        width: 6.0,
+        height: 8.0,
+      ));
+      expect(l.sheetCount(overview: true), 1, reason: 'no overview for one');
+    });
+
+    test('an exact fit is one page', () {
+      final l = layout(7.5, 10, portrait);
+      expect(l.tileCount, 1);
+    });
+
+    test('just over the printable width takes a second column', () {
+      final l = layout(7.6, 10, portrait);
+      expect((l.rows, l.cols), (1, 2));
+      final [a, b] = l.pages;
+      expect(a.part.width, 7.5);
+      // The second starts one step on, sharing the overlap.
+      expect(b.part.left, 7.0);
+      expect(b.part.width, closeTo(0.6, 1e-9));
+    });
+
+    test('16 × 20 in on Letter: 3 × 2, partial last row and column', () {
+      final l = layout(16, 20, portrait);
+      // Columns: (16 − 0.5) ÷ 7 → 3; rows: (20 − 0.5) ÷ 9.5 → 3.
+      expect((l.rows, l.cols), (3, 3));
+      final last = l.pages.last;
+      expect(last.label, 'C3');
+      expect(last.part.left, 14.0);
+      expect(last.part.width, closeTo(2, 1e-9));
+      expect(last.part.top, 19.0);
+      expect(last.part.height, closeTo(1, 1e-9));
+      expect(l.sheetCount(overview: true), 10);
+      expect(l.sheetCount(overview: false), 9);
+    });
+
+    test('pages cover the whole picture, each overlapping its neighbours', () {
+      final l = layout(30, 22, portrait);
+      for (final p in l.pages) {
+        expect(p.part.left + p.part.width, lessThanOrEqualTo(30 + 1e-9));
+        expect(p.part.top + p.part.height, lessThanOrEqualTo(22 + 1e-9));
+      }
+      final rightmost = l.pages.where((p) => p.col == l.cols - 1).first;
+      expect(rightmost.part.left + rightmost.part.width, closeTo(30, 1e-9));
+      final bottom = l.pages.last;
+      expect(bottom.part.top + bottom.part.height, closeTo(22, 1e-9));
+    });
+
+    test('no overlap: pages butt together', () {
+      final l = layout(15, 10, portrait.copyWith(overlap: 0));
+      expect((l.rows, l.cols), (1, 2));
+      expect(l.pages[1].part.left, 7.5);
+    });
+
+    test('at the largest margin and overlap every paper still steps on at '
+        'least 1 in', () {
+      for (final unit in LengthUnit.values) {
+        for (final paper in PaperSize.values) {
+          for (final o in PrintOrientation.values) {
+            final s = PrintSettings.defaults(
+              unit,
+            ).copyWith(paper: paper, orientation: o, margin: 99, overlap: 99);
+            final l = layout(60, 60, s);
+            expect(l.overlap, closeTo(s.overlapInches, 1e-9));
+            expect([
+              l.stepX,
+              l.stepY,
+            ], everyElement(greaterThanOrEqualTo(PrintLayout.minStep)));
+          }
+        }
+      }
+    });
+
+    test('more than 100 sheets is flagged', () {
+      final l = layout(120, 120, portrait);
+      expect(l.exceedsLimit(overview: false), isTrue);
+      expect(layout(16, 20).exceedsLimit(overview: true), isFalse);
+    });
+  });
+
+  group('orientation', () {
+    test('auto picks the one with fewer pages', () {
+      // 18 × 7 in. Portrait (7.5 in wide, step 7): 3 columns × 1 row.
+      // Landscape (10 in wide, step 9.5): 2 columns × 1 row.
+      final l = layout(18, 7);
+      expect(l.landscape, isTrue);
+      expect(l.tileCount, 2);
+    });
+
+    test('auto keeps portrait on a tie', () {
+      final l = layout(6, 6);
+      expect(l.landscape, isFalse);
+    });
+
+    test('an explicit orientation is kept, even if it takes more pages', () {
+      final l = layout(18, 7, portrait);
+      expect((l.landscape, l.tileCount), (false, 3));
+    });
+  });
+
+  group('fit to page', () {
+    test('as large as fits; auto takes the larger orientation', () {
+      // 4:3 landscape picture on Letter: landscape gives 10 × 7.5 in.
+      final l = PrintLayout.fitToPage(4 / 3, letter);
+      expect(l.landscape, isTrue);
+      expect(l.pictureWidth, closeTo(10, 1e-9));
+      expect(l.pictureHeight, closeTo(7.5, 1e-9));
+      expect(l.tileCount, 1);
+    });
+
+    test('a portrait picture stays portrait', () {
+      final l = PrintLayout.fitToPage(3 / 4, letter);
+      expect(l.landscape, isFalse);
+      expect(l.pictureWidth, closeTo(7.5, 1e-9));
+      expect(l.pictureHeight, closeTo(10, 1e-9));
+    });
+
+    test('an explicit orientation is kept', () {
+      final l = PrintLayout.fitToPage(4 / 3, portrait);
+      expect(l.landscape, isFalse);
+      expect(l.pictureWidth, closeTo(7.5, 1e-9));
+      expect(l.tileCount, 1);
+    });
+
+    test('centimetres: A4 with 12 mm margins', () {
+      final l = PrintLayout.fitToPage(
+        1,
+        PrintSettings.defaults(LengthUnit.centimeters),
+      );
+      expect(l.pictureWidth * 25.4, closeTo(210 - 24, 1e-6));
+    });
+  });
+
+  test('row letters go on past Z', () {
+    expect([0, 1, 25, 26, 27, 51, 52].map(PrintPage.rowLetters), [
+      'A',
+      'B',
+      'Z',
+      'AA',
+      'AB',
+      'AZ',
+      'BA',
+    ]);
+  });
+}
