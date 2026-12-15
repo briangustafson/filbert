@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../features/autocrop/review_queue.dart';
 import '../features/crop/crop_screen.dart';
 import '../features/photo_viewer/photo_screen.dart';
+import '../features/print/ui/print_screen.dart';
 import '../features/projects/ui/project_list_screen.dart';
 import '../features/projects/ui/project_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -49,6 +50,13 @@ GoRouter router(Ref ref) {
                       afterAdd: state.uri.queryParameters['after'] == 'add',
                       queue: ReviewQueue.fromQuery(state.uri.queryParameters),
                       findCanvas: state.uri.queryParameters['find'] == 'canvas',
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'print',
+                    builder: (context, state) => PrintScreen(
+                      projectId: state.pathParameters['projectId']!,
+                      imageId: state.pathParameters['imageId']!,
                     ),
                   ),
                 ],

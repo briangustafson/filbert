@@ -18,6 +18,13 @@ enum PaperSize {
   final double width;
   final double height;
 
+  /// The paper menu's entry: the name and its size in inches, e.g.
+  /// "Letter (8.5 × 11 in)".
+  String get menuLabel => '$label (${_in(width)} × ${_in(height)} in)';
+
+  static String _in(double v) =>
+      v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
   /// Null for an unknown code.
   static PaperSize? fromCode(Object? code) =>
       values.where((p) => p.code == code).firstOrNull;

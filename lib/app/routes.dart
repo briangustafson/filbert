@@ -12,6 +12,10 @@ abstract final class Routes {
   static String photo(String projectId, String imageId) =>
       '${project(projectId)}/images/$imageId';
 
+  /// Print setup for a photo (m5-design §3.1).
+  static String print(String projectId, String imageId) =>
+      '${photo(projectId, imageId)}/print';
+
   /// [afterAdd]: opened by the add-photo flow for a new reference
   /// (m1-design §3.6), with Skip, returning to the project. [queue]: new
   /// photos cropped in turn; Apply and Skip go on to the next one.
