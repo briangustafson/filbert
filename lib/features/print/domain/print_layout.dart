@@ -40,6 +40,7 @@ class PrintLayout {
   const PrintLayout._({
     required this.pictureWidth,
     required this.pictureHeight,
+    required this.edge,
     required this.paperWidth,
     required this.paperHeight,
     required this.margin,
@@ -48,9 +49,23 @@ class PrintLayout {
     required this.cols,
   });
 
-  /// The printed picture's size.
+  /// The whole picture's size at this print's scale, edges included.
   final double pictureWidth;
   final double pictureHeight;
+
+  /// Left out on each side and not printed (m5-design §3.2); 0 for none.
+  final double edge;
+
+  /// The part that's printed: the picture less [edge] on each side.
+  double get printedWidth => pictureWidth - 2 * edge;
+  double get printedHeight => pictureHeight - 2 * edge;
+
+  /// At least this much of the picture is printed each way: 1 in.
+  static const minPrinted = 1.0;
+
+  /// The most [edge] can be for a [width] × [height] picture.
+  static double maxEdge(double width, double height) =>
+      math.max(0, (math.min(width, height) - minPrinted) / 2);
 
   /// The sheet as it's printed (in its orientation).
   final double paperWidth;
@@ -99,28 +114,38 @@ class PrintLayout {
         PrintPage(row: r, col: c, part: _part(r, c)),
   ];
 
+  /// In the whole picture's coordinates, so with edges left out the first
+  /// page starts at ([edge], [edge]).
   InchRect _part(int r, int c) {
     final left = c * stepX;
     final top = r * stepY;
     return (
-      left: left,
-      top: top,
-      width: math.min(printableWidth, pictureWidth - left),
-      height: math.min(printableHeight, pictureHeight - top),
+      left: edge + left,
+      top: edge + top,
+      width: math.min(printableWidth, printedWidth - left),
+      height: math.min(printableHeight, printedHeight - top),
     );
   }
 
-  /// [pictureWidth] × [pictureHeight] inches on [settings]' paper. With
+  /// [pictureWidth] × [pictureHeight] inches on [settings]' paper, less
+  /// [edge] on each side (kept within [maxEdge]). With
   /// [PrintOrientation.auto], the orientation that needs fewer sheets;
   /// portrait on a tie.
   factory PrintLayout.of({
     required double pictureWidth,
     required double pictureHeight,
     required PrintSettings settings,
+    double edge = 0,
   }) {
     assert(pictureWidth > 0 && pictureHeight > 0);
-    PrintLayout build(bool landscape) =>
-        _build(pictureWidth, pictureHeight, settings, landscape: landscape);
+    final e = edge.clamp(0.0, maxEdge(pictureWidth, pictureHeight));
+    PrintLayout build(bool landscape) => _build(
+      pictureWidth,
+      pictureHeight,
+      settings,
+      landscape: landscape,
+      edge: e,
+    );
     return switch (settings.orientation) {
       PrintOrientation.portrait => build(false),
       PrintOrientation.landscape => build(true),
@@ -137,6 +162,7 @@ class PrintLayout {
     double h,
     PrintSettings settings, {
     required bool landscape,
+    double edge = 0,
   }) {
     final paper = settings.paper;
     final paperW = landscape ? paper.height : paper.width;
@@ -156,12 +182,13 @@ class PrintLayout {
     return PrintLayout._(
       pictureWidth: w,
       pictureHeight: h,
+      edge: edge,
       paperWidth: paperW,
       paperHeight: paperH,
       margin: margin,
       overlap: overlap,
-      rows: count(h, printH),
-      cols: count(w, printW),
+      rows: count(h - 2 * edge, printH),
+      cols: count(w - 2 * edge, printW),
     );
   }
 

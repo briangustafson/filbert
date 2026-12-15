@@ -101,6 +101,70 @@ void main() {
     });
   });
 
+  group('leaving out edges', () {
+    test('8 × 10 in on Letter: 2 pages, or 1 with 0.25 in left out', () {
+      expect(layout(8, 10, portrait).tileCount, 2);
+      final l = PrintLayout.of(
+        pictureWidth: 8,
+        pictureHeight: 10,
+        settings: portrait,
+        edge: 0.25,
+      );
+      expect(l.tileCount, 1);
+      expect((l.printedWidth, l.printedHeight), (7.5, 9.5));
+      // The part is in the whole picture's coordinates, so it prints in the
+      // same place relative to the canvas.
+      expect(l.pages.single.part, (
+        left: 0.25,
+        top: 0.25,
+        width: 7.5,
+        height: 9.5,
+      ));
+    });
+
+    test(
+      '12 in tall, 0.5 in left out: 11 in printed, starting 0.5 in down',
+      () {
+        final l = PrintLayout.of(
+          pictureWidth: 6,
+          pictureHeight: 12,
+          settings: portrait.copyWith(paper: PaperSize.legal),
+          edge: 0.5,
+        );
+        expect(l.printedHeight, 11);
+        expect(l.pages.single.part.top, 0.5);
+        expect(l.pages.single.part.height, 11);
+      },
+    );
+
+    test('tiles step on from the left-out edge', () {
+      final l = PrintLayout.of(
+        pictureWidth: 16,
+        pictureHeight: 20,
+        settings: portrait,
+        edge: 0.5,
+      );
+      // 15 × 19 in printed: columns (15 − 0.5) ÷ 7 → 3, rows (19 − 0.5) ÷ 9.5
+      // → 2.
+      expect((l.rows, l.cols), (2, 3));
+      final last = l.pages.last;
+      expect(last.part.left, 0.5 + 14);
+      expect(last.part.left + last.part.width, closeTo(15.5, 1e-9));
+      expect(last.part.top + last.part.height, closeTo(19.5, 1e-9));
+    });
+
+    test('at least 1 in is always printed', () {
+      expect(PrintLayout.maxEdge(3, 5), 1);
+      final l = PrintLayout.of(
+        pictureWidth: 3,
+        pictureHeight: 5,
+        settings: portrait,
+        edge: 2,
+      );
+      expect((l.edge, l.printedWidth), (1.0, 1.0));
+    });
+  });
+
   group('orientation', () {
     test('auto picks the one with fewer pages', () {
       // 18 × 7 in. Portrait (7.5 in wide, step 7): 3 columns × 1 row.
