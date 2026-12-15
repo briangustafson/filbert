@@ -28,9 +28,10 @@ Nothing to set up. For T4 and T5: a printer the Mac can print to, Letter or A4 p
   - *Result:* Print… and ⌘P open `PrintScreen` under the photo (Mac only). Size modes, Leave out edges for each side (`PrintEdges`; changed from one amount at Brian's request), the size line, paper settings (paper sizes shown in inches; remembered), Include, and the preview of every sheet drawn by `PrintSheetPainter` over the same full-size render the PDF uses. `PrintService` with `MacPrintService`: Save PDF… works (save dialog, export folder remembered); Print… waits for T4. True size snaps to the canvas when the photo's shape is within 0.2% (§3.2; found in Brian's check). 21 widget tests; 940 pass. Checked on the Mac by Brian.
   - Depends on: T1, T2
 
-- [ ] **T4 — Print and Save PDF on the Mac**
+- [x] **T4 — Print and Save PDF on the Mac**
   - Add `printing`; `PrintingPrintService` (§5.2–5.4) with the print entitlement; progress and Cancel while the pages are built.
   - *Done when:* Print… opens the Mac's print dialog with the pages and Save PDF… writes the file; checked by Brian printing a one-page fit-to-page print and opening a saved PDF.
+  - *Result:* `printing` 5.15.1 and `com.apple.security.print` (Debug and Release). `MacPrintService.printPdf` opens the Mac's print dialog with the paper in points, no margins, no re-layout; `canPrint` is gone. Cancel next to "Preparing pages…" drops the run. Separate messages when the print dialog or the file write fails. 4 new tests; 943 pass. Checked on the Mac by Brian.
   - Depends on: T3
 
 - [ ] **T5 — M5 flow and wrap-up**

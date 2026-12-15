@@ -98,6 +98,9 @@ class _PrintSetupState extends ConsumerState<_PrintSetup> {
   final _unchecked = <_Item>{};
   var _busy = false;
 
+  /// Counts Print and Save runs, so a cancelled one's result is dropped.
+  var _run = 0;
+
   ui.Image? _picture;
   String? _pictureFor;
   var _pictureGeneration = 0;
@@ -322,10 +325,6 @@ class _PrintSetupState extends ConsumerState<_PrintSetup> {
   }) async {
     final navigator = rootNavigator(context);
     final service = ref.read(printServiceProvider);
-    if (print && !service.canPrint) {
-      await showMessage(navigator, 'Printing comes in the next update.');
-      return;
-    }
     final sheetCount = layout.sheetCount(overview: settings.overview);
     if (layout.exceedsLimit(overview: settings.overview)) {
       final go = await showDialog<bool>(
@@ -354,13 +353,18 @@ class _PrintSetupState extends ConsumerState<_PrintSetup> {
       location = await service.choosePdfLocation(_pdfName);
       if (location == null || !mounted) return;
     }
+    final run = ++_run;
     setState(() => _busy = true);
-    var failed = false;
+    // Cancel starts a new run; this one's result is then dropped.
+    bool cancelled() => !mounted || run != _run;
+    Uint8List pdf;
     try {
       final file = await ref
           .read(renderServiceProvider)
           .export(_image, options);
+      if (cancelled()) return;
       final jpeg = await file.readAsBytes();
+      if (cancelled()) return;
       final sheets = PrintSheets.of(
         layout,
         unit: _effectiveMode == PrintSizeMode.fitToPage
@@ -370,13 +374,23 @@ class _PrintSetupState extends ConsumerState<_PrintSetup> {
         projectName: widget.project.name,
         paperLabel: settings.paper.label,
       );
-      final pdf = await ref.read(printPdfBuildProvider)(
+      pdf = await ref.read(printPdfBuildProvider)(
         sheets: sheets.sheets,
         jpeg: jpeg,
         pictureWidth: layout.pictureWidth,
         pictureHeight: layout.pictureHeight,
         title: widget.project.name,
       );
+    } on Object catch (e) {
+      if (cancelled()) return;
+      debugPrint('Preparing pages failed: $e');
+      setState(() => _busy = false);
+      await showMessage(navigator, "Couldn't prepare the pages.");
+      return;
+    }
+    if (cancelled()) return;
+    setState(() => _busy = false);
+    try {
       if (print) {
         await service.printPdf(
           pdf,
@@ -388,12 +402,20 @@ class _PrintSetupState extends ConsumerState<_PrintSetup> {
         await service.savePdf(pdf, location!);
       }
     } on Object catch (e) {
-      debugPrint('Print failed: $e');
-      failed = true;
+      debugPrint('${print ? 'Print' : 'Save PDF'} failed: $e');
+      await showMessage(
+        navigator,
+        print ? "Couldn't open the print dialog." : "Couldn't save the PDF.",
+      );
     }
-    if (mounted) setState(() => _busy = false);
-    if (failed) await showMessage(navigator, "Couldn't prepare the pages.");
   }
+
+  /// Stops waiting for the pages (§5.2). The render and the PDF build go on
+  /// in the background and are dropped.
+  void _cancel() => setState(() {
+    _run++;
+    _busy = false;
+  });
 
   // --- Build ---
 
@@ -439,7 +461,16 @@ class _PrintSetupState extends ConsumerState<_PrintSetup> {
             ),
           ),
         if (_busy) ...[
-          const Text('Preparing pages…'),
+          Row(
+            children: [
+              const Expanded(child: Text('Preparing pages…')),
+              TextButton(
+                key: const ValueKey('print-cancel'),
+                onPressed: _cancel,
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
           const LinearProgressIndicator(),
         ] else

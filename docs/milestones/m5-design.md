@@ -103,7 +103,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 - **Save PDF…** and **Print…** build the PDF (`buildPrintPdf`) and hand it to `PrintService`. Save PDF… asks where first (a save dialog in the last export folder, else Documents, named "<project name> print.pdf"; the folder is remembered as Export's is), so a cancelled dialog builds nothing.
 - More than 100 sheets asks first: "This print needs N pages. Save anyway?" (Print anyway?).
 - While building: "Preparing pages…" with a progress bar. A failure: "Couldn't prepare the pages." Both buttons wait for a downloading original, as Export does (m3-design §6.5).
-- Until T4, Print… says "Printing comes in the next update."
+- Print… opens the Mac's print dialog once the pages are ready (§5.2).
 
 ---
 
@@ -147,8 +147,8 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 
 ### 5.2 Print…
 
-- `Printing.layoutPdf` with the PDF and the paper format; the Mac's print dialog opens with its own preview. Needs the `com.apple.security.print` entitlement (Debug and Release).
-- While the PDF is built: "Preparing pages…" with a progress bar; Cancel stops it.
+- `Printing.layoutPdf` with the PDF and the paper in the layout's orientation, in points and without margins (they're drawn on the pages), `dynamicLayout: false` (the pages aren't laid out again if the paper is changed in the dialog); the Mac's print dialog opens with its own preview. Needs the `com.apple.security.print` entitlement (Debug and Release).
+- While the PDF is built: "Preparing pages…" with a progress bar and **Cancel**. Cancel returns to the screen at once; the render and the build (in an isolate, which can't be stopped part way) finish in the background and are dropped.
 
 ### 5.3 Save PDF…
 
@@ -156,7 +156,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 
 ### 5.4 Failures
 
-- Rendering or building fails: "Couldn't prepare the pages." (OK). The print dialog cancelled: nothing said.
+- Rendering or building fails: "Couldn't prepare the pages." (OK). The print dialog fails to open: "Couldn't open the print dialog."; writing the file fails: "Couldn't save the PDF.". The print dialog cancelled: nothing said.
 
 ---
 
@@ -170,7 +170,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 | `PrintSheets` | Layout → each sheet's drawing instructions: picture part, header, ticks, arrows, ruler, overview (§4.2–4.4, §5.1). |
 | `buildPrintPdf` (`print_pdf_builder.dart`) | Sheets + the picture's JPEG → PDF bytes, in an isolate (§5.1). |
 | `PrintSheetPainter` | Draws a sheet on a Flutter canvas: the preview and the goldens. |
-| `PrintService` (interface) | `canPrint`, `printPdf(bytes, name, paper size)`, `choosePdfLocation(name)`, `savePdf(bytes, location)`. `MacPrintService` (T3) saves with `file_selector`'s save dialog; T4 adds printing with `printing`. Tests use a fake. |
+| `PrintService` (interface) | `printPdf(bytes, name, paper size)`, `choosePdfLocation(name)`, `savePdf(bytes, location)`. `MacPrintService` prints with `printing` (T4) and saves with `file_selector`'s save dialog (T3); both dialogs can be replaced in tests. The screen's tests use a fake. |
 
 ---
 
