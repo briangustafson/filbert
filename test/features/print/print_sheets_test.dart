@@ -15,13 +15,13 @@ void main() {
     double h, {
     PrintSettings? settings,
     bool overview = true,
-    double edge = 0,
+    PrintEdges edges = PrintEdges.none,
   }) => PrintSheets.of(
     PrintLayout.of(
       pictureWidth: w,
       pictureHeight: h,
       settings: settings ?? letter,
-      edge: edge,
+      edges: edges,
     ),
     unit: (settings ?? letter).unit,
     overview: overview,
@@ -114,8 +114,22 @@ void main() {
     );
   });
 
+  test('the overview names each side left out when they differ', () {
+    final s = sheets(
+      16,
+      20,
+      edges: const PrintEdges(top: 0.5, left: 0.25),
+    ).sheets.first;
+    expect(
+      texts(s),
+      contains('Left out of the picture: top 0.5 in, left 0.25 in.'),
+    );
+    final picture = s.items.whereType<PictureItem>().single;
+    expect(picture.source, (left: 0.25, top: 0.5, width: 15.75, height: 19.5));
+  });
+
   test('the overview says what prints, and edges left out', () {
-    final s = sheets(16, 20, edge: 0.5).sheets.first;
+    final s = sheets(16, 20, edges: const PrintEdges.all(0.5)).sheets.first;
     expect(
       texts(s),
       containsAll([

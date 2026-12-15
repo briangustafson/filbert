@@ -34,13 +34,80 @@ class PrintPage {
   }
 }
 
+/// Left out of the picture on each side, in inches, and not printed
+/// (m5-design §3.2).
+class PrintEdges {
+  const PrintEdges({
+    this.top = 0,
+    this.right = 0,
+    this.bottom = 0,
+    this.left = 0,
+  });
+
+  const PrintEdges.all(double v) : this(top: v, right: v, bottom: v, left: v);
+
+  static const none = PrintEdges();
+
+  final double top;
+  final double right;
+  final double bottom;
+  final double left;
+
+  bool get isNone => top == 0 && right == 0 && bottom == 0 && left == 0;
+  bool get isEven => top == right && top == bottom && top == left;
+
+  PrintEdges copyWith({
+    double? top,
+    double? right,
+    double? bottom,
+    double? left,
+  }) => PrintEdges(
+    top: top ?? this.top,
+    right: right ?? this.right,
+    bottom: bottom ?? this.bottom,
+    left: left ?? this.left,
+  );
+
+  /// Within a [width] × [height] picture: none negative, and at least
+  /// [PrintLayout.minPrinted] left each way (opposite sides shrunk in
+  /// proportion when they'd take more).
+  PrintEdges fit(double width, double height) {
+    (double, double) pair(double a, double b, double size) {
+      a = math.max(0, a);
+      b = math.max(0, b);
+      final room = math.max(0.0, size - PrintLayout.minPrinted);
+      if (a + b <= room) return (a, b);
+      final k = room / (a + b);
+      return (a * k, b * k);
+    }
+
+    final (l, r) = pair(left, right, width);
+    final (t, b) = pair(top, bottom, height);
+    return PrintEdges(top: t, right: r, bottom: b, left: l);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PrintEdges &&
+      other.top == top &&
+      other.right == right &&
+      other.bottom == bottom &&
+      other.left == left;
+
+  @override
+  int get hashCode => Object.hash(top, right, bottom, left);
+
+  @override
+  String toString() => 'PrintEdges($top, $right, $bottom, $left)';
+}
+
 /// How a picture of a given size is split across sheets of paper (m5-design
 /// §4.1). Pure geometry, in inches, shared by the preview and the PDF.
 class PrintLayout {
   const PrintLayout._({
     required this.pictureWidth,
     required this.pictureHeight,
-    required this.edge,
+    required this.edges,
     required this.paperWidth,
     required this.paperHeight,
     required this.margin,
@@ -53,19 +120,38 @@ class PrintLayout {
   final double pictureWidth;
   final double pictureHeight;
 
-  /// Left out on each side and not printed (m5-design §3.2); 0 for none.
-  final double edge;
+  /// Left out and not printed (m5-design §3.2).
+  final PrintEdges edges;
 
-  /// The part that's printed: the picture less [edge] on each side.
-  double get printedWidth => pictureWidth - 2 * edge;
-  double get printedHeight => pictureHeight - 2 * edge;
+  /// The part that's printed: the picture less [edges].
+  double get printedWidth => pictureWidth - edges.left - edges.right;
+  double get printedHeight => pictureHeight - edges.top - edges.bottom;
+
+  /// A photo whose proportions are within this of the canvas's prints at
+  /// exactly the canvas's size (§3.2): a crop to the canvas's shape is
+  /// rounded to whole pixels, so it's never exact.
+  static const snapTolerance = 0.002;
+
+  /// True size of a picture of [aspect] (width ÷ height) for a [canvasWidth]
+  /// × [canvasHeight] canvas, in inches: the canvas's size, turned to match
+  /// the picture, when the shapes are within [snapTolerance]; else the
+  /// picture's longer side is the canvas's.
+  static (double, double) trueSize(
+    double aspect,
+    double canvasWidth,
+    double canvasHeight,
+  ) {
+    final long = math.max(canvasWidth, canvasHeight);
+    final short = math.min(canvasWidth, canvasHeight);
+    final canvas = aspect >= 1 ? (long, short) : (short, long);
+    if ((aspect / (canvas.$1 / canvas.$2) - 1).abs() <= snapTolerance) {
+      return canvas;
+    }
+    return aspect >= 1 ? (long, long / aspect) : (long * aspect, long);
+  }
 
   /// At least this much of the picture is printed each way: 1 in.
   static const minPrinted = 1.0;
-
-  /// The most [edge] can be for a [width] × [height] picture.
-  static double maxEdge(double width, double height) =>
-      math.max(0, (math.min(width, height) - minPrinted) / 2);
 
   /// The sheet as it's printed (in its orientation).
   final double paperWidth;
@@ -115,36 +201,36 @@ class PrintLayout {
   ];
 
   /// In the whole picture's coordinates, so with edges left out the first
-  /// page starts at ([edge], [edge]).
+  /// page starts at ([PrintEdges.left], [PrintEdges.top]).
   InchRect _part(int r, int c) {
     final left = c * stepX;
     final top = r * stepY;
     return (
-      left: edge + left,
-      top: edge + top,
+      left: edges.left + left,
+      top: edges.top + top,
       width: math.min(printableWidth, printedWidth - left),
       height: math.min(printableHeight, printedHeight - top),
     );
   }
 
   /// [pictureWidth] × [pictureHeight] inches on [settings]' paper, less
-  /// [edge] on each side (kept within [maxEdge]). With
+  /// [edges] (kept within the picture by [PrintEdges.fit]). With
   /// [PrintOrientation.auto], the orientation that needs fewer sheets;
   /// portrait on a tie.
   factory PrintLayout.of({
     required double pictureWidth,
     required double pictureHeight,
     required PrintSettings settings,
-    double edge = 0,
+    PrintEdges edges = PrintEdges.none,
   }) {
     assert(pictureWidth > 0 && pictureHeight > 0);
-    final e = edge.clamp(0.0, maxEdge(pictureWidth, pictureHeight));
+    final e = edges.fit(pictureWidth, pictureHeight);
     PrintLayout build(bool landscape) => _build(
       pictureWidth,
       pictureHeight,
       settings,
       landscape: landscape,
-      edge: e,
+      edges: e,
     );
     return switch (settings.orientation) {
       PrintOrientation.portrait => build(false),
@@ -162,7 +248,7 @@ class PrintLayout {
     double h,
     PrintSettings settings, {
     required bool landscape,
-    double edge = 0,
+    PrintEdges edges = PrintEdges.none,
   }) {
     final paper = settings.paper;
     final paperW = landscape ? paper.height : paper.width;
@@ -182,13 +268,13 @@ class PrintLayout {
     return PrintLayout._(
       pictureWidth: w,
       pictureHeight: h,
-      edge: edge,
+      edges: edges,
       paperWidth: paperW,
       paperHeight: paperH,
       margin: margin,
       overlap: overlap,
-      rows: count(h - 2 * edge, printH),
-      cols: count(w - 2 * edge, printW),
+      rows: count(h - edges.top - edges.bottom, printH),
+      cols: count(w - edges.left - edges.right, printW),
     );
   }
 

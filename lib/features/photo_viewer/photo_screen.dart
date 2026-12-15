@@ -287,6 +287,11 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
           () => ref.read(imageRepositoryProvider).redo(current.id),
         ),
         KeyBinding(command(LogicalKeyboardKey.keyE), () => _export(current)),
+        if (isDesktop)
+          KeyBinding(
+            command(LogicalKeyboardKey.keyP),
+            () => context.go(Routes.print(widget.projectId, current.id)),
+          ),
         for (final aid in Aid.values)
           if (aid != Aid.compare || photoCount > 1)
             KeyBinding(plain(aidKey(aid)), () => _onAidTap(aid)),
@@ -471,6 +476,11 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
                                 .redo(current!.id),
                             onRevert: () => _revert(current!),
                             onExport: () => _export(current!),
+                            onPrint: isDesktop
+                                ? () => context.go(
+                                    Routes.print(widget.projectId, current!.id),
+                                  )
+                                : null,
                             onAskAi: () => _askAi(current!),
                             onSetAsReference: () => _setAsReference(current!),
                             onDelete: () => _delete(current!),
@@ -709,6 +719,7 @@ class _PhotoMenu extends StatelessWidget {
     required this.onRedo,
     required this.onRevert,
     required this.onExport,
+    required this.onPrint,
     required this.onAskAi,
     required this.onSetAsReference,
     required this.onDelete,
@@ -725,6 +736,10 @@ class _PhotoMenu extends StatelessWidget {
   final VoidCallback onRedo;
   final VoidCallback onRevert;
   final VoidCallback onExport;
+
+  /// Print setup (m5-design §3.1); null where printing isn't offered (all
+  /// but the Mac for now).
+  final VoidCallback? onPrint;
   final VoidCallback onAskAi;
   final VoidCallback onSetAsReference;
   final VoidCallback onDelete;
@@ -749,6 +764,8 @@ class _PhotoMenu extends StatelessWidget {
             onRevert();
           case _PhotoAction.export:
             onExport();
+          case _PhotoAction.print:
+            onPrint?.call();
           case _PhotoAction.askAi:
             onAskAi();
           case _PhotoAction.setAsReference:
@@ -772,6 +789,8 @@ class _PhotoMenu extends StatelessWidget {
             child: Text('Revert to original'),
           ),
         const PopupMenuItem(value: _PhotoAction.export, child: Text('Export…')),
+        if (onPrint != null)
+          const PopupMenuItem(value: _PhotoAction.print, child: Text('Print…')),
         const PopupMenuItem(value: _PhotoAction.askAi, child: Text('Ask AI…')),
         if (!isReference)
           const PopupMenuItem(
@@ -790,6 +809,7 @@ enum _PhotoAction {
   redo,
   revert,
   export,
+  print,
   askAi,
   setAsReference,
   delete,

@@ -360,9 +360,11 @@ class PrintSheets {
       'Prints $printed on $paperLabel, $orientation: '
           '${l.tileCount} pages, ${l.rows} × ${l.cols} '
           '(rows × columns).',
-      if (l.edge > 0)
-        '${formatLength(l.edge, unit)} ${unit.code} of the picture is left '
-            'out on each side.',
+      if (!l.edges.isNone)
+        l.edges.isEven
+            ? '${formatLength(l.edges.top, unit)} ${unit.code} of the picture '
+                  'is left out on each side.'
+            : 'Left out of the picture: ${describeEdges(l.edges, unit)}.',
       'To assemble: trim the left and top margins of each page that has a '
           'neighbour there,',
       'lay it over that neighbour so the picture edge meets the ticks, and '
@@ -387,8 +389,8 @@ class PrintSheets {
     items.add(
       PictureItem(
         source: (
-          left: l.edge,
-          top: l.edge,
+          left: l.edges.left,
+          top: l.edges.top,
           width: l.printedWidth,
           height: l.printedHeight,
         ),
@@ -397,8 +399,8 @@ class PrintSheets {
     );
     for (final page in l.pages) {
       final r = (
-        left: ox + (page.part.left - l.edge) * scale,
-        top: oy + (page.part.top - l.edge) * scale,
+        left: ox + (page.part.left - l.edges.left) * scale,
+        top: oy + (page.part.top - l.edges.top) * scale,
         width: page.part.width * scale,
         height: page.part.height * scale,
       );
@@ -435,6 +437,19 @@ class PrintSheets {
   }
 
   /// 16 → "16", 7.5 → "7.5", 7.625 → "7.63"; centimetres from inches.
+  /// The sides with something left out, e.g. "top 0.5 in, left 0.25 in";
+  /// "0.25 in on each side" when they're all the same.
+  static String describeEdges(PrintEdges e, LengthUnit unit) {
+    String f(double v) => '${formatLength(v, unit)} ${unit.code}';
+    if (e.isEven) return '${f(e.top)} on each side';
+    return [
+      if (e.top > 0) 'top ${f(e.top)}',
+      if (e.bottom > 0) 'bottom ${f(e.bottom)}',
+      if (e.left > 0) 'left ${f(e.left)}',
+      if (e.right > 0) 'right ${f(e.right)}',
+    ].join(', ');
+  }
+
   static String formatLength(double inches, LengthUnit unit) {
     final v = PrintSettings.fromInches(inches, unit);
     final s = v.toStringAsFixed(2);

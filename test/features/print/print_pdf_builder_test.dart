@@ -78,7 +78,7 @@ void main() {
         pictureWidth: 30,
         pictureHeight: 40,
         settings: settings,
-        edge: 0.5,
+        edges: const PrintEdges.all(0.5),
       );
       final sheets = PrintSheets.of(
         layout,

@@ -108,7 +108,7 @@ void main() {
         pictureWidth: 8,
         pictureHeight: 10,
         settings: portrait,
-        edge: 0.25,
+        edges: const PrintEdges.all(0.25),
       );
       expect(l.tileCount, 1);
       expect((l.printedWidth, l.printedHeight), (7.5, 9.5));
@@ -129,7 +129,7 @@ void main() {
           pictureWidth: 6,
           pictureHeight: 12,
           settings: portrait.copyWith(paper: PaperSize.legal),
-          edge: 0.5,
+          edges: const PrintEdges.all(0.5),
         );
         expect(l.printedHeight, 11);
         expect(l.pages.single.part.top, 0.5);
@@ -142,7 +142,7 @@ void main() {
         pictureWidth: 16,
         pictureHeight: 20,
         settings: portrait,
-        edge: 0.5,
+        edges: const PrintEdges.all(0.5),
       );
       // 15 × 19 in printed: columns (15 − 0.5) ÷ 7 → 3, rows (19 − 0.5) ÷ 9.5
       // → 2.
@@ -153,15 +153,72 @@ void main() {
       expect(last.part.top + last.part.height, closeTo(19.5, 1e-9));
     });
 
+    test('each side on its own', () {
+      final l = PrintLayout.of(
+        pictureWidth: 8,
+        pictureHeight: 10,
+        settings: portrait,
+        edges: const PrintEdges(top: 0.5, right: 0.5),
+      );
+      expect((l.printedWidth, l.printedHeight), (7.5, 9.5));
+      expect(l.pages.single.part, (
+        left: 0.0,
+        top: 0.5,
+        width: 7.5,
+        height: 9.5,
+      ));
+    });
+
     test('at least 1 in is always printed', () {
-      expect(PrintLayout.maxEdge(3, 5), 1);
       final l = PrintLayout.of(
         pictureWidth: 3,
         pictureHeight: 5,
         settings: portrait,
-        edge: 2,
+        edges: const PrintEdges.all(2),
       );
-      expect((l.edge, l.printedWidth), (1.0, 1.0));
+      expect(l.edges, const PrintEdges(top: 2, right: 1, bottom: 2, left: 1));
+      expect((l.printedWidth, l.printedHeight), (1.0, 1.0));
+      // Uneven sides shrink in proportion.
+      expect(
+        const PrintEdges(left: 3, right: 1).fit(5, 5),
+        const PrintEdges(left: 3, right: 1),
+      );
+      expect(
+        const PrintEdges(left: 6, right: 2).fit(5, 5),
+        const PrintEdges(left: 3, right: 1),
+      );
+      expect(const PrintEdges(top: -1).fit(5, 5), PrintEdges.none);
+    });
+  });
+
+  group('true size', () {
+    test("the longer side is the canvas's", () {
+      expect(PrintLayout.trueSize(1, 16, 12), (16.0, 16.0));
+      expect(PrintLayout.trueSize(0.5, 16, 12), (8.0, 16.0));
+    });
+
+    test('a crop to the canvas, rounded to whole pixels, snaps to it', () {
+      // 1378 × 1034 and 1117 × 838: 4:3 to the nearest pixel.
+      expect(PrintLayout.trueSize(1378 / 1034, 16, 12), (16.0, 12.0));
+      expect(PrintLayout.trueSize(1117 / 838, 12, 16), (16.0, 12.0));
+      expect(PrintLayout.trueSize(1034 / 1378, 16, 12), (12.0, 16.0));
+      // On Tabloid, landscape, 1 in off the top and bottom: one page.
+      final l = PrintLayout.of(
+        pictureWidth: 16,
+        pictureHeight: 12,
+        settings: PrintSettings.defaults(LengthUnit.inches).copyWith(
+          paper: PaperSize.tabloid,
+          orientation: PrintOrientation.landscape,
+        ),
+        edges: const PrintEdges(top: 1, bottom: 1),
+      );
+      expect(l.tileCount, 1);
+    });
+
+    test('a different shape keeps its own proportions', () {
+      final (w, h) = PrintLayout.trueSize(1.34, 16, 12);
+      expect(w, 16);
+      expect(h, closeTo(16 / 1.34, 1e-9));
     });
   });
 

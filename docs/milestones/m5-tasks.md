@@ -22,9 +22,10 @@ Nothing to set up. For T4 and T5: a printer the Mac can print to, Letter or A4 p
   - Depends on: T1
   - *Result:* `PrintLayout` leaves out edges (`edge`, at most leaving 1 in printed; parts stay in the whole picture's coordinates). `PrintSheets` describes each sheet once as drawing instructions in inches: the picture part, the header ("B2" left; "Still life · Page 6 of 10" right), ticks where a neighbour's picture begins, arrow heads with neighbour labels, the 2 in / 5 cm ruler (tiles only with a margin ≥ 0.39 in), and the optional overview (what prints, edges left out, how to assemble, the picture with the page grid). `buildPrintPdf` draws them with `pdf` 3.13.1 in an isolate, the JPEG embedded once; `PrintSheetPainter` draws the same in Flutter for goldens and T3's preview. Goldens are of the painter, not the rasterised PDF (approved change, §7). 20 new tests and 3 goldens; 915 pass.
 
-- [ ] **T3 — Print setup screen**
+- [x] **T3 — Print setup screen**
   - Route and **Print…** in the photo menu (Mac only). Size modes and Leave out edges (§3.2), paper (§3.3), Include (§3.4), remembered settings, the preview (§3.6); **Print…** and **Save PDF…** call a `PrintService` (§6), faked until T4.
-  - *Done when:* widget tests per §7; a preview golden; checked on the Mac by Brian for layout and feel.
+  - *Done when:* widget tests per §7; checked on the Mac by Brian for layout and feel. (No preview golden: approved T3 change, §7.)
+  - *Result:* Print… and ⌘P open `PrintScreen` under the photo (Mac only). Size modes, Leave out edges for each side (`PrintEdges`; changed from one amount at Brian's request), the size line, paper settings (paper sizes shown in inches; remembered), Include, and the preview of every sheet drawn by `PrintSheetPainter` over the same full-size render the PDF uses. `PrintService` with `MacPrintService`: Save PDF… works (save dialog, export folder remembered); Print… waits for T4. True size snaps to the canvas when the photo's shape is within 0.2% (§3.2; found in Brian's check). 21 widget tests; 940 pass. Checked on the Mac by Brian.
   - Depends on: T1, T2
 
 - [ ] **T4 — Print and Save PDF on the Mac**

@@ -151,7 +151,7 @@ void main() {
       pictureWidth: 8,
       pictureHeight: 10,
       settings: letter,
-      edge: 0.25,
+      edges: const PrintEdges.all(0.25),
     );
     final one = sheets(layout);
     expect(one, hasLength(1));
