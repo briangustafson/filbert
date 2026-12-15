@@ -16,13 +16,14 @@ Nothing to set up. For T4 and T5: a printer the Mac can print to, Letter or A4 p
   - Depends on: —
   - *Result:* `lib/features/print/domain/`: `PaperSize` (Letter, Legal, Tabloid, A4, A3, in inches), `PrintSettings` (defaults by unit: Letter and 0.5 in, or A4 and 12 mm; margin and overlap clamped to their limits; JSON per §3.5 with `overview`), `PrintLayout` (columns and rows, each page's part of the picture, auto orientation with portrait on a tie, `fitToPage`, the 1 in minimum step, `maxPages` 100, sheet count with or without the overview; row labels go on past Z as AA). With the limits as chosen, the overlap never needs reducing; the guard stays for safety. `PrintSettingsStore` on `app_meta.print_paper`, with a damaged value reading as the defaults. HLD §7, §8.5 and §11 updated (Mac only; Include like Export). 23 new tests; 895 pass. Also: three `*.g.dart` provider hashes left stale by earlier changes were regenerated.
 
-- [ ] **T2 — PDF pages**
-  - Add `pdf`. `PrintPdfBuilder` (§5.1): the optional overview page, tiled pages with labels, alignment ticks, neighbour arrows and the ruler (§4.2–4.4), the picture embedded once; built in an isolate.
+- [x] **T2 — PDF pages**
+  - `PrintLayout` leaves out edges (§3.2, §4.1; added 2026-12-15). Add `pdf`. `PrintPdfBuilder` (§5.1): the optional overview page, tiled pages with labels, alignment ticks, neighbour arrows and the ruler (§4.2–4.4), the picture embedded once; built in an isolate.
   - *Done when:* unit tests check page count, page size and the single shared image; golden images of an overview, a middle page and a one-page print (macOS, §7).
   - Depends on: T1
+  - *Result:* `PrintLayout` leaves out edges (`edge`, at most leaving 1 in printed; parts stay in the whole picture's coordinates). `PrintSheets` describes each sheet once as drawing instructions in inches: the picture part, the header ("B2" left; "Still life · Page 6 of 10" right), ticks where a neighbour's picture begins, arrow heads with neighbour labels, the 2 in / 5 cm ruler (tiles only with a margin ≥ 0.39 in), and the optional overview (what prints, edges left out, how to assemble, the picture with the page grid). `buildPrintPdf` draws them with `pdf` 3.13.1 in an isolate, the JPEG embedded once; `PrintSheetPainter` draws the same in Flutter for goldens and T3's preview. Goldens are of the painter, not the rasterised PDF (approved change, §7). 20 new tests and 3 goldens; 915 pass.
 
 - [ ] **T3 — Print setup screen**
-  - Route and **Print…** in the photo menu (Mac only). Size modes (§3.2), paper (§3.3), Include (§3.4), remembered settings, the preview (§3.6); **Print…** and **Save PDF…** call a `PrintService` (§6), faked until T4.
+  - Route and **Print…** in the photo menu (Mac only). Size modes and Leave out edges (§3.2), paper (§3.3), Include (§3.4), remembered settings, the preview (§3.6); **Print…** and **Save PDF…** call a `PrintService` (§6), faked until T4.
   - *Done when:* widget tests per §7; a preview golden; checked on the Mac by Brian for layout and feel.
   - Depends on: T1, T2
 

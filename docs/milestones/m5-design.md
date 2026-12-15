@@ -39,6 +39,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 | Viewing aids | The **Include** checklist of Export…, preset to what's on screen. A spacing grid prints at its physical size. |
 | Output | **Print…** (the Mac's print dialog) and **Save PDF…** (for a print shop). |
 | Remembered | **Paper size, margins and overlap** on this Mac, for every project (`app_meta`, not synced). The size always starts from the project: true size if it has a physical size, else fit to page. |
+| Leave out edges (added 2026-12-15) | A **Leave out edges** amount, the same on all four sides, that isn't printed; the rest prints at the same scale and in the same place relative to the canvas (§3.2). True size and custom size only; starts at 0 each time, not remembered. |
 
 ### Proposed and approved by Brian (2026-12-15)
 
@@ -75,7 +76,8 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 - **True size** (only when the project has a physical size): the picture's longer side is the canvas's longer side, as the spacing grid does (m2-design §3.3), in the project's unit. If the photo's proportions differ from the canvas's by more than 2%, the note "Crop to the project's size for an exact fit." (the picture keeps its own proportions; the longer side matches).
 - **Custom size**: width and height fields in the project's unit (or the app's, m1-design §3.9, for a project without one); they're linked to the photo's proportions, so changing one changes the other. Starts at the true size, or 8 in / 20 cm on the longer side.
 - **Fit to page**: as large as fits on one page inside the margins, in whichever orientation is larger (§2 proposal 2 applies only when tiling). The resulting size is shown ("Prints at 7.5 × 10 in").
-- The printed size is shown under the choice in all modes, with the page count ("4 pages, 2 × 2").
+- **Leave out edges** (true size and custom size): an amount, from 0 (the default, each time the screen opens) to 2 in / 5 cm in steps of 0.125 in / 2 mm, left out on all four sides, keeping at least 1 in of picture each way. The rest prints at the same scale: for a 12 in tall picture at true size, 0.5 in leaves out the top and bottom half inch and prints 11 in. Everything printed stays where it is relative to the canvas, so the grid still matches it. Hidden for fit to page, which sets its own scale. Not remembered: it depends on the photo, not the paper.
+- The printed size is shown under the choice in all modes, with the page count ("4 pages, 2 × 2"); with edges left out, "Prints 7.5 × 9.5 in of 8 × 10 in (0.25 in left out on each side)". The preview and the overview page show only the printed part.
 
 ### 3.3 Paper
 
@@ -100,7 +102,8 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 
 ### 4.1 Layout math (`PrintLayout`, pure Dart)
 
-- Inputs: picture size *W* × *H* (inches internally; centimetres converted), paper *P*w × *P*h, margin *m*, overlap *o*, orientation.
+- Inputs: picture size *W* × *H* (inches internally; centimetres converted), the edge left out *e* (§3.2; 0 for none), paper *P*w × *P*h, margin *m*, overlap *o*, orientation.
+- With edges left out, the tiling below uses the printed part, *W* − 2*e* by *H* − 2*e*; each page's part of the picture is given in the whole picture's coordinates, starting at *e*, so the PDF and the preview place the image the same way with or without it.
 - Printable area *A*w = *P*w − 2*m*, *A*h = *P*h − 2*m*. Step *S*w = *A*w − *o*, *S*h = *A*h − *o*.
 - Columns = 1 if *W* ≤ *A*w, else ⌈(*W* − *o*) ÷ *S*w⌉; rows likewise. Page (*r*, *c*) shows the picture from *x* = *c*·*S*w to *c*·*S*w + *A*w (clipped to *W*), and likewise down.
 - The picture starts at the top-left of the first page's printable area. Last column and row may be partly blank.
@@ -109,13 +112,13 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 
 ### 4.2 Labels
 
-- Rows A, B, C…; columns 1, 2, 3…; a page is "B3". In the top margin: the label (bold), "Page 5 of 12", the project's name. The overview page, when printed, is page 1 of the count.
+- Rows A, B, C… (then AA, AB…); columns 1, 2, 3…; a page is "B3". In the top margin: the label (bold) on the left; "Still life · Page 5 of 12" (the project's name and the page number) on the right. The overview page, when printed, is page 1 of the count and labelled "Overview".
 
 ### 4.3 Alignment
 
 - On a page with a neighbour to the right, short ticks in the top and bottom margins mark where the neighbour's picture begins (*o* from the right edge of the printable area); likewise for the neighbour below, in the left and right margins.
-- Assembly: trim the left and top margins of each page that has a neighbour there, lay it over that neighbour so its picture edge meets the ticks, and tape. The overview page, when printed, says so in one line, with a sketch; the screen says it too, under the preview.
-- Small arrows with the neighbour's label ("→ B4") in the margin on each side that has one.
+- Assembly: trim the left and top margins of each page that has a neighbour there, lay it over that neighbour so its picture edge meets the ticks, and tape. The overview page, when printed, says so in two lines (no sketch: the page grid over the picture shows the layout); the screen says it too, under the preview.
+- A small arrow head with the neighbour's label ("B4") in the margin on each side that has one; the labels on the left and right read upwards. (Arrows are drawn, not text: PDF's built-in Helvetica has no arrow characters.)
 
 ### 4.4 Scale-check ruler
 
@@ -128,6 +131,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 
 ### 5.1 PDF (`PrintPdfBuilder`, `pdf` package)
 
+- What goes on each sheet is described once, in `PrintSheets` (`lib/features/print/domain/print_sheets.dart`, built in T2): drawing instructions in inches (part of the picture, lines, rectangles, arrow heads, text). The PDF builder draws them into the PDF; `PrintSheetPainter` draws the same on screen for the preview (§3.6) and the goldens (§7), so the preview can't drift from the print.
 - One `PdfDocument`; page format the paper in its orientation, in points (72 per inch). The picture is one JPEG (`RenderService`, §2 proposal 7) as one `pw.MemoryImage`, which the `pdf` package embeds once and reuses on every page; each page clips it to its printable area at the picture's offset.
 - Labels, ticks and the ruler are vector drawing (Helvetica, built into PDF readers).
 - Built in an isolate; a 48 MP picture is ≈ 10–20 MB of JPEG, so the PDF is about that.
@@ -154,7 +158,9 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 | `PrintLayout` (`lib/features/print/domain/`) | Pure tiling math (§4.1): page grid, each page's picture rectangle, orientation choice. |
 | `PrintSettings` | Paper, orientation, margin, overlap, unit; JSON for `app_meta` (§3.5). |
 | `PrintSettingsStore` | Reads and writes `print_paper` (`app_meta`). |
-| `PrintPdfBuilder` | Picture bytes + layout → PDF bytes (§5.1). |
+| `PrintSheets` | Layout → each sheet's drawing instructions: picture part, header, ticks, arrows, ruler, overview (§4.2–4.4, §5.1). |
+| `buildPrintPdf` (`print_pdf_builder.dart`) | Sheets + the picture's JPEG → PDF bytes, in an isolate (§5.1). |
+| `PrintSheetPainter` | Draws a sheet on a Flutter canvas: the preview and the goldens. |
 | `PrintService` (interface) | `printPdf(bytes, format)`, `savePdf(bytes, name)`; `PrintingPrintService` uses `printing` and the save dialog; tests use a fake. |
 
 ---
@@ -164,7 +170,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 | Area | Test |
 |---|---|
 | Layout math | Unit tests: one page, exact fit, partial last pages, overlap, auto orientation and ties, margins and overlap limits, inches and centimetres. |
-| PDF | Unit tests on the built document: page count (with and without the overview) and size in points, one image object shared by all pages. **Golden tests** of pages (overview, a middle page, a one-page print) rasterised with `Printing.raster` in a macOS integration test, as `printing`'s rasteriser needs the platform. |
+| PDF | Unit tests on the built document: page count (with and without the overview) and size in points, one image object shared by all pages, and every line of text inside the sheet in Helvetica's widths. **Golden tests** of sheets (overview, a middle page, a one-page print with edges left out) drawn by `PrintSheetPainter` from the same `PrintSheets` as the PDF; they run in `flutter test` and CI. (Changed in T2, approved by Brian: rasterising the PDF with `Printing.raster` works only inside the Mac app, which is sandboxed from the goldens and isn't run by CI.) The real PDF is checked by eye in T4. |
 | Preview | Golden test of the preview painter for a 2 × 2 tiling. |
 | Screen | Widget tests: true size only with a physical size, custom size linked to the proportions, page count, Include presets, settings remembered, Print and Save call the fake service. |
 | Flow | **M5 flow** in `app_flow_test.dart` (macOS): open a photo, Print…, true size across pages, Save PDF; the saved PDF has the expected pages. Android flows unchanged (no Print… there). |
@@ -176,8 +182,8 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 
 | Package | Version | Use |
 |---|---|---|
-| `pdf` | 3.13.1 | Building the PDF. Listed in HLD §3. |
-| `printing` | 5.15.1 | The Mac's print dialog; rasterising PDF pages for golden tests. Listed in HLD §3. |
+| `pdf` | 3.13.1 | Building the PDF (added in T2). Listed in HLD §3. |
+| `printing` | 5.15.1 | The Mac's print dialog (T4). Listed in HLD §3. |
 
 ---
 
