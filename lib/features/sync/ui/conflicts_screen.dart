@@ -244,6 +244,7 @@ class _ProjectFields extends StatelessWidget {
       style: text.labelSmall?.copyWith(color: colors.onSurfaceVariant),
     );
     final reference = here ? detail.hereReference : detail.thereReference;
+    final finalPainting = here ? detail.hereFinal : detail.thereFinal;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -263,6 +264,15 @@ class _ProjectFields extends StatelessWidget {
             const Text('None')
           else
             _Photo(image: reference, size: 64),
+          const SizedBox(height: 6),
+        ],
+        if (detail.finalChanged) ...[
+          label('Final painting'),
+          const SizedBox(height: 4),
+          if (finalPainting == null)
+            const Text('None')
+          else
+            _Photo(image: finalPainting, size: 64),
         ],
       ],
     );

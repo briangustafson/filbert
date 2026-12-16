@@ -60,6 +60,8 @@ void main() {
           'size': {'kind': 'none'},
           'startNotes': '',
           'referenceImageId': null,
+          'status': 'todo',
+          'finalImageId': null,
         },
       );
 

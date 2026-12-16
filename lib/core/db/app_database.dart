@@ -30,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(driftDatabase(name: 'filbert'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -53,6 +53,12 @@ class AppDatabase extends _$AppDatabase {
       // Own Ask AI prompts (m4-design §4.3).
       from3To4: (m, schema) async {
         await m.createTable(schema.prompts);
+      },
+      // Project status and the final painting (m7-design §4.1); existing
+      // projects become In progress through the column's default.
+      from4To5: (m, schema) async {
+        await m.addColumn(schema.projects, schema.projects.status);
+        await m.addColumn(schema.projects, schema.projects.finalImageId);
       },
     ),
   );

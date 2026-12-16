@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:filbert/core/clock/clock.dart';
 import 'package:filbert/core/db/app_database.dart';
@@ -42,6 +43,8 @@ void main() {
       expect(p.size, const NoSize());
       expect(p.startNotes, '');
       expect(p.referenceImageId, isNull);
+      expect(p.status, ProjectStatus.todo);
+      expect(p.finalImageId, isNull);
       expect(p.createdAt, start);
       expect(p.updatedAt, start);
       expect(p.updatedByDeviceId, 'device-a');
@@ -190,6 +193,99 @@ void main() {
       );
       await otherDevice.update(p.id, name: 'Renamed elsewhere');
       expect((await one(p.id))!.updatedByDeviceId, 'device-b');
+    });
+  });
+
+  group('setStatus (m7-design §3.1)', () {
+    var images = 0;
+    Future<String> addImage(String projectId, {bool deleted = false}) async {
+      final id = 'img-${images++}';
+      await db
+          .into(db.images)
+          .insert(
+            ImagesCompanion.insert(
+              id: id,
+              createdAt: 1,
+              updatedAt: 1,
+              updatedByDeviceId: 'd',
+              deletedAt: Value(deleted ? 2 : null),
+              projectId: projectId,
+              blobId: 'b-$id',
+              mimeType: 'image/jpeg',
+              width: 1,
+              height: 1,
+              source: ImageOrigin.camera,
+              editsJson: '{}',
+            ),
+          );
+      return id;
+    }
+
+    test('moves between all three, stamping each change', () async {
+      final p = await repo.create();
+      for (final status in [
+        ProjectStatus.inProgress,
+        ProjectStatus.completed,
+        ProjectStatus.todo,
+      ]) {
+        tick();
+        await repo.setStatus(p.id, status);
+        final now = (await one(p.id))!;
+        expect(now.status, status);
+        expect(now.updatedAt, clock.now());
+      }
+    });
+
+    test('the same status writes nothing', () async {
+      final p = await repo.create();
+      tick();
+      await repo.setStatus(p.id, ProjectStatus.todo);
+      expect(await one(p.id), p);
+    });
+
+    test('with a final painting, sets both in one write', () async {
+      final p = await repo.create();
+      final image = await addImage(p.id);
+      tick();
+      await repo.setStatus(p.id, ProjectStatus.completed, finalImageId: image);
+      final done = (await one(p.id))!;
+      expect(done.status, ProjectStatus.completed);
+      expect(done.finalImageId, image);
+      expect(done.updatedAt, clock.now());
+
+      // Without one, the final painting is left as it is.
+      await repo.setStatus(p.id, ProjectStatus.inProgress);
+      expect((await one(p.id))!.finalImageId, image);
+    });
+
+    test(
+      'rejects a final painting that is not a live photo of the project',
+      () async {
+        final p = await repo.create();
+        final other = await repo.create();
+        final foreign = await addImage(other.id);
+        final deleted = await addImage(p.id, deleted: true);
+        for (final id in [foreign, deleted, 'missing']) {
+          await expectLater(
+            repo.setStatus(p.id, ProjectStatus.completed, finalImageId: id),
+            throwsArgumentError,
+          );
+        }
+        expect((await one(p.id))!.status, ProjectStatus.todo);
+      },
+    );
+
+    test('a deleted or unknown project throws', () async {
+      final p = await repo.create();
+      await repo.delete(p.id);
+      await expectLater(
+        repo.setStatus(p.id, ProjectStatus.completed),
+        throwsA(isA<ProjectNotFoundException>()),
+      );
+      await expectLater(
+        repo.setStatus('missing', ProjectStatus.completed),
+        throwsA(isA<ProjectNotFoundException>()),
+      );
     });
   });
 

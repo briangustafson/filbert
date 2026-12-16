@@ -48,6 +48,9 @@ class ProjectConflictDetail extends ConflictDetail {
     required this.referenceChanged,
     this.hereReference,
     this.thereReference,
+    this.finalChanged = false,
+    this.hereFinal,
+    this.thereFinal,
   });
 
   final List<FieldDiff> fields;
@@ -55,8 +58,13 @@ class ProjectConflictDetail extends ConflictDetail {
   final ProjectImage? hereReference;
   final ProjectImage? thereReference;
 
+  /// The final painting differs (m7-design §4.3).
+  final bool finalChanged;
+  final ProjectImage? hereFinal;
+  final ProjectImage? thereFinal;
+
   @override
-  bool get visible => fields.isNotEmpty || referenceChanged;
+  bool get visible => fields.isNotEmpty || referenceChanged || finalChanged;
 }
 
 /// The same photo with each version's crop and rotation.
@@ -228,13 +236,21 @@ class DriftConflictRepository implements ConflictRepository {
       here.fields['startNotes'] as String? ?? '',
       there.fields['startNotes'] as String? ?? '',
     );
+    String status(SyncRecord r) =>
+        ProjectStatus.fromWire(r.fields['status'] as String?).label;
+    compare('Status', status(here), status(there));
     final hereRef = here.fields['referenceImageId'] as String?;
     final thereRef = there.fields['referenceImageId'] as String?;
+    final hereFinal = here.fields['finalImageId'] as String?;
+    final thereFinal = there.fields['finalImageId'] as String?;
     return ProjectConflictDetail(
       fields: fields,
       referenceChanged: hereRef != thereRef,
       hereReference: hereRef == null ? null : await _image(hereRef),
       thereReference: thereRef == null ? null : await _image(thereRef),
+      finalChanged: hereFinal != thereFinal,
+      hereFinal: hereFinal == null ? null : await _image(hereFinal),
+      thereFinal: thereFinal == null ? null : await _image(thereFinal),
     );
   }
 

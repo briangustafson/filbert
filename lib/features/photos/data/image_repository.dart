@@ -78,6 +78,12 @@ abstract interface class ImageRepository {
   /// grid). The image must be live and belong to the project.
   Future<void> setAsReference(String projectId, String? imageId);
 
+  /// Makes [imageId] the project's final painting, or clears it when null
+  /// (m7-design §3.3). The project's status doesn't change. The image must
+  /// be live and belong to the project. Deleting the final painting keeps
+  /// the pointer, as for the reference.
+  Future<void> setAsFinal(String projectId, String? imageId);
+
   /// Tombstones the image. If it is the reference, the pointer is kept so
   /// that restore brings it back as the reference; the UI treats a deleted
   /// reference as an empty slot.
@@ -174,17 +180,21 @@ class DriftImageRepository implements ImageRepository {
     ])..where(_db.images.deletedAt.isNull() & _db.projects.deletedAt.isNull());
     return query.watch().map((rows) {
       final byProject = <String, List<ProjectImage>>{};
-      final references = <String, String?>{};
+      final projects = <String, ProjectRecord>{};
       for (final row in rows) {
         final project = row.readTable(_db.projects);
-        references[project.id] = project.referenceImageId;
+        projects[project.id] = project;
         byProject
             .putIfAbsent(project.id, () => [])
             .add(toProjectImage(row.readTable(_db.images)));
       }
       return {
         for (final MapEntry(key: projectId, value: images) in byProject.entries)
-          projectId: coverOf(images, references[projectId]),
+          projectId: coverOf(
+            images,
+            projects[projectId]!.referenceImageId,
+            finalImageId: projects[projectId]!.finalImageId,
+          ),
       };
     });
   }
@@ -378,18 +388,19 @@ class DriftImageRepository implements ImageRepository {
   Future<void> setAsReference(String projectId, String? imageId) {
     return _db.transaction(() async {
       final project = await _requireLiveProject(projectId);
-      if (imageId != null) {
-        final image = await _liveImage(imageId);
-        if (image.projectId != projectId) {
-          throw ArgumentError.value(
-            imageId,
-            'imageId',
-            'Image belongs to a different project',
-          );
-        }
-      }
+      if (imageId != null) await _requireImageOf(projectId, imageId);
       if (project.referenceImageId == imageId) return;
       await _touchProject(projectId, referenceImageId: Value(imageId));
+    });
+  }
+
+  @override
+  Future<void> setAsFinal(String projectId, String? imageId) {
+    return _db.transaction(() async {
+      final project = await _requireLiveProject(projectId);
+      if (imageId != null) await _requireImageOf(projectId, imageId);
+      if (project.finalImageId == imageId) return;
+      await _touchProject(projectId, finalImageId: Value(imageId));
     });
   }
 
@@ -435,9 +446,22 @@ class DriftImageRepository implements ImageRepository {
     return row;
   }
 
+  /// Throws unless [imageId] is a live image of [projectId].
+  Future<void> _requireImageOf(String projectId, String imageId) async {
+    final image = await _liveImage(imageId);
+    if (image.projectId != projectId) {
+      throw ArgumentError.value(
+        imageId,
+        'imageId',
+        'Image belongs to a different project',
+      );
+    }
+  }
+
   Future<void> _touchProject(
     String projectId, {
     Value<String?> referenceImageId = const Value.absent(),
+    Value<String?> finalImageId = const Value.absent(),
   }) {
     return (_db.update(
       _db.projects,
@@ -446,6 +470,7 @@ class DriftImageRepository implements ImageRepository {
         updatedAt: Value(_clock.now().millisecondsSinceEpoch),
         updatedByDeviceId: Value(_device.deviceId),
         referenceImageId: referenceImageId,
+        finalImageId: finalImageId,
       ),
     );
   }
@@ -479,10 +504,18 @@ ImageRepository imageRepository(Ref ref) => DriftImageRepository(
   device: ref.watch(deviceInfoProvider),
 );
 
-/// A project's cover (m1-design §3.2): the reference photo if it has one,
-/// else the most recently taken photo (by capture time, or when it was
-/// added if it has none). [images] are live and not empty.
-ProjectImage coverOf(List<ProjectImage> images, String? referenceImageId) {
+/// A project's cover (m1-design §3.2, m7-design §3.4): the final painting
+/// if it has one, else the reference photo, else the most recently taken
+/// photo (by capture time, or when it was added if it has none). [images]
+/// are live and not empty, so a deleted final painting or reference is
+/// passed over.
+ProjectImage coverOf(
+  List<ProjectImage> images,
+  String? referenceImageId, {
+  String? finalImageId,
+}) {
+  final finalPainting = images.where((i) => i.id == finalImageId).firstOrNull;
+  if (finalPainting != null) return finalPainting;
   final reference = images.where((i) => i.id == referenceImageId).firstOrNull;
   if (reference != null) return reference;
   DateTime taken(ProjectImage i) => i.capturedAt ?? i.createdAt;

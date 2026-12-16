@@ -1,5 +1,7 @@
+import '../../../core/projects/project_status.dart';
 import '../../../core/units/length_unit.dart';
 
+export '../../../core/projects/project_status.dart';
 export '../../../core/units/length_unit.dart';
 
 /// A painting project (m1-design §4.1). Immutable; change it through
@@ -12,6 +14,8 @@ class Project {
     required this.size,
     required this.startNotes,
     required this.referenceImageId,
+    this.status = ProjectStatus.todo,
+    this.finalImageId,
     required this.createdAt,
     required this.updatedAt,
     required this.updatedByDeviceId,
@@ -27,6 +31,14 @@ class Project {
 
   /// The project's reference image, if any. Set via `ImageRepository`.
   final String? referenceImageId;
+
+  /// Set by the painter only (m7-design §3.1).
+  final ProjectStatus status;
+
+  /// The final painting, if any (m7-design §3.3). Set via
+  /// `ImageRepository.setAsFinal` or `ProjectRepository.setStatus`; like
+  /// [referenceImageId], it may point at a deleted image.
+  final String? finalImageId;
   final DateTime createdAt;
   final DateTime updatedAt;
   final String updatedByDeviceId;
@@ -40,6 +52,8 @@ class Project {
       other.size == size &&
       other.startNotes == startNotes &&
       other.referenceImageId == referenceImageId &&
+      other.status == status &&
+      other.finalImageId == finalImageId &&
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt &&
       other.updatedByDeviceId == updatedByDeviceId;
@@ -52,13 +66,15 @@ class Project {
     size,
     startNotes,
     referenceImageId,
+    status,
+    finalImageId,
     createdAt,
     updatedAt,
     updatedByDeviceId,
   );
 
   @override
-  String toString() => 'Project($id, "$name", $size)';
+  String toString() => 'Project($id, "$name", $size, ${status.name})';
 }
 
 /// The painting's size, its aspect ratio only, or nothing (m1-design §3.4).

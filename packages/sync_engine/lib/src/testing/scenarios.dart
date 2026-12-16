@@ -283,6 +283,8 @@ final Map<String, Scenario> engineScenarios = {
         'size': {'kind': 'none'},
         'startNotes': '',
         'referenceImageId': null,
+        'status': 'todo',
+        'finalImageId': null,
       },
     );
     sim.remote.put(recordFileName(project.key), codec.encode(project));
@@ -430,7 +432,7 @@ final Map<String, Scenario> engineScenarios = {
         await a.sync();
         final json =
             (jsonDecode(const RecordCodec().encode(p)) as Map<String, Object?>)
-              ..['schemaVersion'] = 2
+              ..['schemaVersion'] = RecordCodec.current + 1
               ..['name'] = 'From the future'
               ..['updatedAt'] = p.updatedAt + 1
               ..['updatedByDeviceId'] = 'device-Z';
@@ -442,16 +444,50 @@ final Map<String, Scenario> engineScenarios = {
         // Held: not overwritten from here either.
         await a.edit(p.key, {'startNotes': 'local edit'});
         await a.sync();
-        expect(jsonDecode(sim.remote.textOf(fileId)!)['schemaVersion'], 2);
+        expect(
+          jsonDecode(sim.remote.textOf(fileId)!)['schemaVersion'],
+          RecordCodec.current + 1,
+        );
 
         // After an update to a Filbert that knows schema 2, the held version
         // is applied; this device's edit since makes it a conflict.
         final updated = a.withCodec(
-          RecordCodec(schemaVersion: 2, migrations: {1: (m) => m}),
+          RecordCodec(
+            schemaVersion: RecordCodec.current + 1,
+            migrations: {
+              ...RecordCodec.standardMigrations,
+              RecordCodec.current: (m) => m,
+            },
+          ),
         );
         expect((await updated.sync()).conflicts, 1);
         expect((await updated.data.syncStates())[p.key]!.heldJson, isNull);
       },
+
+  'a project\'s status and final painting reach the other device': (sim) async {
+    final a = sim.device('A'), b = sim.device('B');
+    final p = await a.newProject(name: 'Harbour');
+    final img = await a.newImage(p.id);
+    await a.edit(p.key, {'status': 'completed', 'finalImageId': img.id});
+    await a.sync();
+    await b.sync();
+    final there = (await b.get(p.key))!;
+    expect(there.fields['status'], 'completed');
+    expect(there.fields['finalImageId'], img.id);
+    await sim.expectConverged([a, b]);
+  },
+
+  'a new record format alone uploads nothing again': (sim) async {
+    final a = sim.device(
+      'A',
+      codec: const RecordCodec(schemaVersion: 1, migrations: {}),
+    );
+    final p = await a.newProject(name: 'Harbour');
+    await a.newImage(p.id);
+    await a.sync();
+    final report = await a.withCodec(const RecordCodec()).sync();
+    expect(report.pushed, 0, reason: 'the hash leaves out the version');
+  },
 
   'the first sync merges what both devices already had': (sim) async {
     final a = sim.device('A'), b = sim.device('B');

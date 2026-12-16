@@ -134,6 +134,36 @@ void main() {
     expect(conflicts.resolved, ['p1 keepThere']);
   });
 
+  testWidgets('a project card shows the status and the final painting', (
+    tester,
+  ) async {
+    conflicts = FakeConflictRepository([
+      SyncConflictView(
+        key: (kind: RecordKind.project, id: 'p1'),
+        title: 'Harbour at dusk',
+        here: _version(const Duration(hours: 3), name: 'Studio Mac'),
+        there: _version(const Duration(minutes: 5), name: 'Pixel 11'),
+        detail: ProjectConflictDetail(
+          fields: const [
+            (label: 'Status', here: 'In progress', there: 'Completed'),
+          ],
+          referenceChanged: false,
+          finalChanged: true,
+          thereFinal: _photo('i2'),
+        ),
+      ),
+    ]);
+    await pump(tester, location: Routes.conflicts);
+    expect(find.text('Status'), findsNWidgets(2));
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('Final painting'), findsNWidgets(2));
+    expect(find.text('None'), findsOneWidget, reason: 'none here');
+    expect(
+      renderer.requests.where((r) => r.startsWith('thumbnail i2')),
+      hasLength(1),
+    );
+  });
+
   testWidgets('choosing this device\'s version keeps it', (tester) async {
     conflicts = FakeConflictRepository([_projectConflict()]);
     await pump(tester, location: Routes.conflicts);

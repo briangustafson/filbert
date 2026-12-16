@@ -12,6 +12,7 @@ import 'package:filbert/features/photos/data/image_repository.dart';
 import 'package:filbert/features/photos/data/photo_source.dart';
 import 'package:filbert/features/photos/domain/project_image.dart';
 import 'package:filbert/features/projects/data/project_repository.dart';
+import 'package:filbert/features/projects/domain/project.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fixtures.dart';
@@ -341,6 +342,18 @@ void main() {
       expect(await covers(), {projectId: newer.id});
     });
 
+    test('the final painting comes before the reference', () async {
+      final reference = await importOne('plain.png', asReference: true);
+      final painting = await importOne('no_exif.jpg');
+      tick();
+      await importOne('orientation_1_offset.jpg');
+      await images.setAsFinal(projectId, painting.id);
+      expect(await covers(), {projectId: painting.id});
+
+      await images.delete(painting.id);
+      expect(await covers(), {projectId: reference.id}, reason: 'deleted');
+    });
+
     group('coverOf', () {
       ProjectImage photo(
         String id, {
@@ -389,6 +402,20 @@ void main() {
         final reference = photo('a', added: DateTime.utc(2026, 1));
         final newer = photo('b', added: DateTime.utc(2026, 11));
         expect(coverOf([newer, reference], 'a'), reference);
+      });
+
+      test('the final painting wins over the reference', () {
+        final reference = photo('a', added: DateTime.utc(2026, 1));
+        final painting = photo('b', added: DateTime.utc(2026, 2));
+        final newer = photo('c', added: DateTime.utc(2026, 11));
+        final all = [newer, painting, reference];
+        expect(coverOf(all, 'a', finalImageId: 'b'), painting);
+        expect(coverOf(all, 'a', finalImageId: 'a'), reference);
+        expect(
+          coverOf([newer, reference], 'a', finalImageId: 'b'),
+          reference,
+          reason: 'not live: passed over',
+        );
       });
     });
 
@@ -477,6 +504,77 @@ void main() {
 
       expect(await referenceId(), replacement.id);
       expect(await live(), hasLength(2));
+    });
+  });
+
+  group('final painting rules (m7-design §3.3)', () {
+    Future<Project> project() async => (await projects.watch(projectId).first)!;
+
+    test('set, replace and clear; the status stays', () async {
+      final first = await importOne('no_exif.jpg');
+      final second = await importOne('plain.png');
+
+      await images.setAsFinal(projectId, first.id);
+      expect((await project()).finalImageId, first.id);
+      await images.setAsFinal(projectId, second.id);
+      expect((await project()).finalImageId, second.id);
+      await images.setAsFinal(projectId, null);
+      expect((await project()).finalImageId, isNull);
+      expect((await project()).status, ProjectStatus.todo);
+      expect(await live(), hasLength(2));
+    });
+
+    test(
+      'stamps the project once; the same photo again writes nothing',
+      () async {
+        final image = await importOne('no_exif.jpg');
+        tick();
+        await images.setAsFinal(projectId, image.id);
+        final stamped = (await project()).updatedAt;
+        expect(stamped, start.add(const Duration(minutes: 1)));
+        tick();
+        await images.setAsFinal(projectId, image.id);
+        expect((await project()).updatedAt, stamped);
+      },
+    );
+
+    test('rejects images from another project, deleted, or missing', () async {
+      final other = (await projects.create()).id;
+      final foreign =
+          ((await images.import(other, [photo('plain.png')])).single
+                  as ImportSuccess)
+              .image;
+      final deleted = await importOne('no_exif.jpg');
+      await images.delete(deleted.id);
+
+      await expectLater(
+        images.setAsFinal(projectId, foreign.id),
+        throwsArgumentError,
+      );
+      await expectLater(
+        images.setAsFinal(projectId, deleted.id),
+        throwsA(isA<ImageNotFoundException>()),
+      );
+      await expectLater(
+        images.setAsFinal(projectId, 'missing'),
+        throwsA(isA<ImageNotFoundException>()),
+      );
+      expect((await project()).finalImageId, isNull);
+    });
+
+    test('deleting it keeps the pointer; a new one meanwhile wins', () async {
+      final old = await importOne('no_exif.jpg');
+      await images.setAsFinal(projectId, old.id);
+      await images.delete(old.id);
+      expect((await project()).finalImageId, old.id);
+      await images.restore(old.id);
+      expect((await project()).finalImageId, old.id, reason: 'restored');
+
+      await images.delete(old.id);
+      final replacement = await importOne('plain.png');
+      await images.setAsFinal(projectId, replacement.id);
+      await images.restore(old.id);
+      expect((await project()).finalImageId, replacement.id);
     });
   });
 

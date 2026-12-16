@@ -106,6 +106,8 @@ class DriftLocalStore implements LocalStore {
       },
       'startNotes': p.startNotes,
       'referenceImageId': p.referenceImageId,
+      'status': p.status.name,
+      'finalImageId': p.finalImageId,
     },
   );
 
@@ -182,6 +184,8 @@ class DriftLocalStore implements LocalStore {
       ),
       startNotes: Value(r.fields['startNotes']! as String),
       referenceImageId: Value(r.fields['referenceImageId'] as String?),
+      status: Value(ProjectStatus.fromWire(r.fields['status'] as String?)),
+      finalImageId: Value(r.fields['finalImageId'] as String?),
     );
   }
 

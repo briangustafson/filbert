@@ -1,13 +1,17 @@
 import 'package:drift/drift.dart';
 
 import '../imaging/image_origin.dart';
+import '../projects/project_status.dart';
 import '../units/length_unit.dart';
 
 export '../imaging/image_origin.dart';
+export '../projects/project_status.dart';
 export '../units/length_unit.dart';
 
-// Schema v3 (m1-design §4.1; v2 adds view_prefs and derived images,
-// m2-design §4; v3 adds the local-only sync tables, m3-design §4). Any change here needs a schema version bump,
+// Schema v5 (m1-design §4.1; v2 adds view_prefs and derived images,
+// m2-design §4; v3 adds the local-only sync tables, m3-design §4; v4 adds
+// prompts, m4-design §4.3; v5 adds project status and the final painting,
+// m7-design §4.1). Any change here needs a schema version bump,
 // a migration, and `dart run drift_dev make-migrations`.
 //
 // Timestamps are UTC epoch milliseconds. Relationships are declared with
@@ -53,6 +57,15 @@ class Projects extends Table with SyncedColumns {
   TextColumn get startNotes => text().withDefault(const Constant(''))();
   TextColumn get referenceImageId =>
       text().nullable().references(Images, #id)();
+
+  /// The column's default fills projects made before schema 5; new projects
+  /// are written as `todo` (m7-design §4.1).
+  TextColumn get status => textEnum<ProjectStatus>().withDefault(
+    Constant(ProjectStatus.inProgress.name),
+  )();
+
+  /// The final painting, if any; same rules as [referenceImageId].
+  TextColumn get finalImageId => text().nullable().references(Images, #id)();
 }
 
 @DataClassName('ImageRecord')

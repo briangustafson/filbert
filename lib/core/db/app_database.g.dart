@@ -994,6 +994,30 @@ class $ProjectsTable extends Projects
     ),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<ProjectStatus, String> status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(ProjectStatus.inProgress.name),
+      ).withConverter<ProjectStatus>($ProjectsTable.$converterstatus);
+  static const VerificationMeta _finalImageIdMeta = const VerificationMeta(
+    'finalImageId',
+  );
+  @override
+  late final GeneratedColumn<String> finalImageId = GeneratedColumn<String>(
+    'final_image_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES images (id)',
+    ),
+  );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     createdAt,
@@ -1010,6 +1034,8 @@ class $ProjectsTable extends Projects
     unit,
     startNotes,
     referenceImageId,
+    status,
+    finalImageId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1119,6 +1145,15 @@ class $ProjectsTable extends Projects
         ),
       );
     }
+    if (data.containsKey('final_image_id')) {
+      context.handle(
+        _finalImageIdMeta,
+        finalImageId.isAcceptableOrUnknown(
+          data['final_image_id']!,
+          _finalImageIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1192,6 +1227,16 @@ class $ProjectsTable extends Projects
         DriftSqlType.string,
         data['${effectivePrefix}reference_image_id'],
       ),
+      status: $ProjectsTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      finalImageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}final_image_id'],
+      ),
     );
   }
 
@@ -1206,6 +1251,8 @@ class $ProjectsTable extends Projects
       const LengthUnitConverter();
   static TypeConverter<LengthUnit?, String?> $converterunitn =
       NullAwareTypeConverter.wrap($converterunit);
+  static JsonTypeConverter2<ProjectStatus, String, String> $converterstatus =
+      const EnumNameConverter<ProjectStatus>(ProjectStatus.values);
 }
 
 class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
@@ -1224,6 +1271,13 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
   final LengthUnit? unit;
   final String startNotes;
   final String? referenceImageId;
+
+  /// The column's default fills projects made before schema 5; new projects
+  /// are written as `todo` (m7-design §4.1).
+  final ProjectStatus status;
+
+  /// The final painting, if any; same rules as [referenceImageId].
+  final String? finalImageId;
   const ProjectRecord({
     required this.id,
     required this.createdAt,
@@ -1240,6 +1294,8 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
     this.unit,
     required this.startNotes,
     this.referenceImageId,
+    required this.status,
+    this.finalImageId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1279,6 +1335,14 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
     if (!nullToAbsent || referenceImageId != null) {
       map['reference_image_id'] = Variable<String>(referenceImageId);
     }
+    {
+      map['status'] = Variable<String>(
+        $ProjectsTable.$converterstatus.toSql(status),
+      );
+    }
+    if (!nullToAbsent || finalImageId != null) {
+      map['final_image_id'] = Variable<String>(finalImageId);
+    }
     return map;
   }
 
@@ -1311,6 +1375,10 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
       referenceImageId: referenceImageId == null && nullToAbsent
           ? const Value.absent()
           : Value(referenceImageId),
+      status: Value(status),
+      finalImageId: finalImageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finalImageId),
     );
   }
 
@@ -1337,6 +1405,10 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
       unit: serializer.fromJson<LengthUnit?>(json['unit']),
       startNotes: serializer.fromJson<String>(json['startNotes']),
       referenceImageId: serializer.fromJson<String?>(json['referenceImageId']),
+      status: $ProjectsTable.$converterstatus.fromJson(
+        serializer.fromJson<String>(json['status']),
+      ),
+      finalImageId: serializer.fromJson<String?>(json['finalImageId']),
     );
   }
   @override
@@ -1360,6 +1432,10 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
       'unit': serializer.toJson<LengthUnit?>(unit),
       'startNotes': serializer.toJson<String>(startNotes),
       'referenceImageId': serializer.toJson<String?>(referenceImageId),
+      'status': serializer.toJson<String>(
+        $ProjectsTable.$converterstatus.toJson(status),
+      ),
+      'finalImageId': serializer.toJson<String?>(finalImageId),
     };
   }
 
@@ -1379,6 +1455,8 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
     Value<LengthUnit?> unit = const Value.absent(),
     String? startNotes,
     Value<String?> referenceImageId = const Value.absent(),
+    ProjectStatus? status,
+    Value<String?> finalImageId = const Value.absent(),
   }) => ProjectRecord(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1397,6 +1475,8 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
     referenceImageId: referenceImageId.present
         ? referenceImageId.value
         : this.referenceImageId,
+    status: status ?? this.status,
+    finalImageId: finalImageId.present ? finalImageId.value : this.finalImageId,
   );
   ProjectRecord copyWithCompanion(ProjectsCompanion data) {
     return ProjectRecord(
@@ -1423,6 +1503,10 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
       referenceImageId: data.referenceImageId.present
           ? data.referenceImageId.value
           : this.referenceImageId,
+      status: data.status.present ? data.status.value : this.status,
+      finalImageId: data.finalImageId.present
+          ? data.finalImageId.value
+          : this.finalImageId,
     );
   }
 
@@ -1443,7 +1527,9 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
           ..write('height: $height, ')
           ..write('unit: $unit, ')
           ..write('startNotes: $startNotes, ')
-          ..write('referenceImageId: $referenceImageId')
+          ..write('referenceImageId: $referenceImageId, ')
+          ..write('status: $status, ')
+          ..write('finalImageId: $finalImageId')
           ..write(')'))
         .toString();
   }
@@ -1465,6 +1551,8 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
     unit,
     startNotes,
     referenceImageId,
+    status,
+    finalImageId,
   );
   @override
   bool operator ==(Object other) =>
@@ -1484,7 +1572,9 @@ class ProjectRecord extends DataClass implements Insertable<ProjectRecord> {
           other.height == this.height &&
           other.unit == this.unit &&
           other.startNotes == this.startNotes &&
-          other.referenceImageId == this.referenceImageId);
+          other.referenceImageId == this.referenceImageId &&
+          other.status == this.status &&
+          other.finalImageId == this.finalImageId);
 }
 
 class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
@@ -1503,6 +1593,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
   final Value<LengthUnit?> unit;
   final Value<String> startNotes;
   final Value<String?> referenceImageId;
+  final Value<ProjectStatus> status;
+  final Value<String?> finalImageId;
   final Value<int> rowid;
   const ProjectsCompanion({
     this.id = const Value.absent(),
@@ -1520,6 +1612,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
     this.unit = const Value.absent(),
     this.startNotes = const Value.absent(),
     this.referenceImageId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.finalImageId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProjectsCompanion.insert({
@@ -1538,6 +1632,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
     this.unit = const Value.absent(),
     this.startNotes = const Value.absent(),
     this.referenceImageId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.finalImageId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -1561,6 +1657,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
     Expression<String>? unit,
     Expression<String>? startNotes,
     Expression<String>? referenceImageId,
+    Expression<String>? status,
+    Expression<String>? finalImageId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1579,6 +1677,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
       if (unit != null) 'unit': unit,
       if (startNotes != null) 'start_notes': startNotes,
       if (referenceImageId != null) 'reference_image_id': referenceImageId,
+      if (status != null) 'status': status,
+      if (finalImageId != null) 'final_image_id': finalImageId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1599,6 +1699,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
     Value<LengthUnit?>? unit,
     Value<String>? startNotes,
     Value<String?>? referenceImageId,
+    Value<ProjectStatus>? status,
+    Value<String?>? finalImageId,
     Value<int>? rowid,
   }) {
     return ProjectsCompanion(
@@ -1617,6 +1719,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
       unit: unit ?? this.unit,
       startNotes: startNotes ?? this.startNotes,
       referenceImageId: referenceImageId ?? this.referenceImageId,
+      status: status ?? this.status,
+      finalImageId: finalImageId ?? this.finalImageId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1673,6 +1777,14 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
     if (referenceImageId.present) {
       map['reference_image_id'] = Variable<String>(referenceImageId.value);
     }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $ProjectsTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (finalImageId.present) {
+      map['final_image_id'] = Variable<String>(finalImageId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1697,6 +1809,8 @@ class ProjectsCompanion extends UpdateCompanion<ProjectRecord> {
           ..write('unit: $unit, ')
           ..write('startNotes: $startNotes, ')
           ..write('referenceImageId: $referenceImageId, ')
+          ..write('status: $status, ')
+          ..write('finalImageId: $finalImageId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4646,23 +4760,6 @@ final class $$ImagesTableReferences
     );
   }
 
-  static MultiTypedResultKey<$ProjectsTable, List<ProjectRecord>>
-  _projectsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.projects,
-    aliasName: 'images__id__projects__reference_image_id',
-  );
-
-  $$ProjectsTableProcessedTableManager get projectsRefs {
-    final manager = $$ProjectsTableTableManager($_db, $_db.projects).filter(
-      (f) => f.referenceImageId.id.sqlEquals($_itemColumn<String>('id')!),
-    );
-
-    final cache = $_typedResult.readTableOrNull(_projectsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
   static MultiTypedResultKey<
     $ImageEditHistoryTable,
     List<ImageEditHistoryEntry>
@@ -4803,31 +4900,6 @@ class $$ImagesTableFilterComposer
           ),
     );
     return composer;
-  }
-
-  Expression<bool> projectsRefs(
-    Expression<bool> Function($$ProjectsTableFilterComposer f) f,
-  ) {
-    final $$ProjectsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.projects,
-      getReferencedColumn: (t) => t.referenceImageId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ProjectsTableFilterComposer(
-            $db: $db,
-            $table: $db.projects,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
   }
 
   Expression<bool> imageEditHistoryRefs(
@@ -5056,31 +5128,6 @@ class $$ImagesTableAnnotationComposer
     return composer;
   }
 
-  Expression<T> projectsRefs<T extends Object>(
-    Expression<T> Function($$ProjectsTableAnnotationComposer a) f,
-  ) {
-    final $$ProjectsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.projects,
-      getReferencedColumn: (t) => t.referenceImageId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ProjectsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.projects,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
   Expression<T> imageEditHistoryRefs<T extends Object>(
     Expression<T> Function($$ImageEditHistoryTableAnnotationComposer a) f,
   ) {
@@ -5147,7 +5194,6 @@ class $$ImagesTableTableManager
           ImageRecord,
           PrefetchHooks Function({
             bool projectId,
-            bool projectsRefs,
             bool imageEditHistoryRefs,
             bool imageEditCursorRefs,
           })
@@ -5242,14 +5288,12 @@ class $$ImagesTableTableManager
           prefetchHooksCallback:
               ({
                 projectId = false,
-                projectsRefs = false,
                 imageEditHistoryRefs = false,
                 imageEditCursorRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
-                    if (projectsRefs) db.projects,
                     if (imageEditHistoryRefs) db.imageEditHistory,
                     if (imageEditCursorRefs) db.imageEditCursor,
                   ],
@@ -5285,26 +5329,6 @@ class $$ImagesTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
-                      if (projectsRefs)
-                        await $_getPrefetchedDataByColumns<
-                          ImageRecord,
-                          $ImagesTable,
-                          ProjectRecord,
-                          $ProjectsTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$ImagesTableReferences
-                              ._projectsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$ImagesTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).projectsRefs,
-                          currentColumn: 'id',
-                          referencedColumn: 'reference_image_id',
-                          typedResults: items,
-                        ),
                       if (imageEditHistoryRefs)
                         await $_getPrefetchedDataByColumns<
                           ImageRecord,
@@ -5367,7 +5391,6 @@ typedef $$ImagesTableProcessedTableManager =
       ImageRecord,
       PrefetchHooks Function({
         bool projectId,
-        bool projectsRefs,
         bool imageEditHistoryRefs,
         bool imageEditCursorRefs,
       })
@@ -5388,6 +5411,8 @@ typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
   Value<LengthUnit?> unit,
   Value<String> startNotes,
   Value<String?> referenceImageId,
+  Value<ProjectStatus> status,
+  Value<String?> finalImageId,
   Value<int> rowid,
 });
 typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
@@ -5406,6 +5431,8 @@ typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<LengthUnit?> unit,
   Value<String> startNotes,
   Value<String?> referenceImageId,
+  Value<ProjectStatus> status,
+  Value<String?> finalImageId,
   Value<int> rowid,
 });
 
@@ -5424,6 +5451,23 @@ final class $$ProjectsTableReferences
       $_db.images,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_referenceImageIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ImagesTable _finalImageIdTable(_$AppDatabase db) =>
+      db.images.createAlias('projects__final_image_id__images__id');
+
+  $$ImagesTableProcessedTableManager? get finalImageId {
+    final $_column = $_itemColumn<String>('final_image_id');
+    if ($_column == null) return null;
+    final manager = $$ImagesTableTableManager(
+      $_db,
+      $_db.images,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_finalImageIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -5549,10 +5593,39 @@ class $$ProjectsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnWithTypeConverterFilters<ProjectStatus, ProjectStatus, String>
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
   $$ImagesTableFilterComposer get referenceImageId {
     final $$ImagesTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.referenceImageId,
+      referencedTable: $db.images,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ImagesTableFilterComposer(
+            $db: $db,
+            $table: $db.images,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ImagesTableFilterComposer get finalImageId {
+    final $$ImagesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.finalImageId,
       referencedTable: $db.images,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -5702,10 +5775,38 @@ class $$ProjectsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ImagesTableOrderingComposer get referenceImageId {
     final $$ImagesTableOrderingComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.referenceImageId,
+      referencedTable: $db.images,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ImagesTableOrderingComposer(
+            $db: $db,
+            $table: $db.images,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ImagesTableOrderingComposer get finalImageId {
+    final $$ImagesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.finalImageId,
       referencedTable: $db.images,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -5783,10 +5884,36 @@ class $$ProjectsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<ProjectStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
   $$ImagesTableAnnotationComposer get referenceImageId {
     final $$ImagesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.referenceImageId,
+      referencedTable: $db.images,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ImagesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.images,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ImagesTableAnnotationComposer get finalImageId {
+    final $$ImagesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.finalImageId,
       referencedTable: $db.images,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -5872,6 +5999,7 @@ class $$ProjectsTableTableManager
           ProjectRecord,
           PrefetchHooks Function({
             bool referenceImageId,
+            bool finalImageId,
             bool imagesRefs,
             bool viewPrefsRefs,
           })
@@ -5904,6 +6032,8 @@ class $$ProjectsTableTableManager
                 Value<LengthUnit?> unit = const Value.absent(),
                 Value<String> startNotes = const Value.absent(),
                 Value<String?> referenceImageId = const Value.absent(),
+                Value<ProjectStatus> status = const Value.absent(),
+                Value<String?> finalImageId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProjectsCompanion(
                 id: id,
@@ -5921,6 +6051,8 @@ class $$ProjectsTableTableManager
                 unit: unit,
                 startNotes: startNotes,
                 referenceImageId: referenceImageId,
+                status: status,
+                finalImageId: finalImageId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5940,6 +6072,8 @@ class $$ProjectsTableTableManager
                 Value<LengthUnit?> unit = const Value.absent(),
                 Value<String> startNotes = const Value.absent(),
                 Value<String?> referenceImageId = const Value.absent(),
+                Value<ProjectStatus> status = const Value.absent(),
+                Value<String?> finalImageId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProjectsCompanion.insert(
                 id: id,
@@ -5957,6 +6091,8 @@ class $$ProjectsTableTableManager
                 unit: unit,
                 startNotes: startNotes,
                 referenceImageId: referenceImageId,
+                status: status,
+                finalImageId: finalImageId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5970,6 +6106,7 @@ class $$ProjectsTableTableManager
           prefetchHooksCallback:
               ({
                 referenceImageId = false,
+                finalImageId = false,
                 imagesRefs = false,
                 viewPrefsRefs = false,
               }) {
@@ -6003,6 +6140,17 @@ class $$ProjectsTableTableManager
                                 ._referenceImageIdTable(db),
                             referencedColumn: $$ProjectsTableReferences
                                 ._referenceImageIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (finalImageId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.finalImageId,
+                            referencedTable: $$ProjectsTableReferences
+                                ._finalImageIdTable(db),
+                            referencedColumn: $$ProjectsTableReferences
+                                ._finalImageIdTable(db)
                                 .id,
                           ) as T;
                         }
@@ -6073,6 +6221,7 @@ typedef $$ProjectsTableProcessedTableManager =
       ProjectRecord,
       PrefetchHooks Function({
         bool referenceImageId,
+        bool finalImageId,
         bool imagesRefs,
         bool viewPrefsRefs,
       })

@@ -32,8 +32,8 @@ void main() {
     editsJson: '{"v":1,"quarterTurns":0}',
   );
 
-  test('schema version is 4', () {
-    expect(db.schemaVersion, 4);
+  test('schema version is 5', () {
+    expect(db.schemaVersion, 5);
   });
 
   test('projects: defaults and round-trip', () async {
@@ -45,6 +45,8 @@ void main() {
     expect(row.startNotes, '');
     expect(row.unit, isNull);
     expect(row.referenceImageId, isNull);
+    expect(row.status, ProjectStatus.inProgress, reason: 'the column default');
+    expect(row.finalImageId, isNull);
     expect(row.deletedAt, isNull);
     expect(row.updatedAt, 2000);
   });

@@ -54,6 +54,8 @@ void main() {
     int updatedAt = 10,
     int? deletedAt,
     String device = 'here',
+    String status = 'inProgress',
+    String? finalImageId,
   }) => SyncRecord(
     kind: RecordKind.project,
     id: 'p1',
@@ -67,6 +69,8 @@ void main() {
       'size': {'kind': 'physical', 'width': 16, 'height': 20, 'unit': 'in'},
       'startNotes': notes,
       'referenceImageId': null,
+      'status': status,
+      'finalImageId': finalImageId,
     },
   );
 
@@ -121,6 +125,26 @@ void main() {
       (label: 'Notes', here: 'warm', there: ''),
     ]);
     expect(detail.referenceChanged, isFalse);
+    expect(detail.finalChanged, isFalse);
+  });
+
+  test('a project conflict over its status and final painting', () async {
+    await local.apply(
+      LocalBatch()
+        ..records.add(image())
+        ..records.add(project(status: 'completed', finalImageId: 'i1')),
+    );
+    await conflictWith(project(updatedAt: 30, device: 'phone'));
+
+    final detail =
+        (await repo.watch().first).single.detail as ProjectConflictDetail;
+    expect(detail.fields, [
+      (label: 'Status', here: 'Completed', there: 'In progress'),
+    ]);
+    expect(detail.finalChanged, isTrue);
+    expect(detail.hereFinal?.id, 'i1');
+    expect(detail.thereFinal, isNull);
+    expect(detail.visible, isTrue);
   });
 
   test('a photo conflict: the same photo with each crop', () async {

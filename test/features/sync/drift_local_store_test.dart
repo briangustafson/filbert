@@ -82,6 +82,7 @@ void main() {
   SyncRecord project({
     String id = 'p1',
     Map<String, Object?> size = const {'kind': 'none'},
+    String status = 'completed',
     int? deletedAt,
   }) => SyncRecord(
     kind: RecordKind.project,
@@ -96,6 +97,8 @@ void main() {
       'size': size,
       'startNotes': 'notes',
       'referenceImageId': 'i1',
+      'status': status,
+      'finalImageId': 'i1',
     },
   );
 
@@ -160,6 +163,8 @@ void main() {
         ),
       ),
       ('a deleted project', project(deletedAt: 9)),
+      ('a project to do', project(status: 'todo')),
+      ('a project in progress', project(status: 'inProgress')),
       (
         'an image with edits',
         image(
@@ -191,6 +196,14 @@ void main() {
       });
     }
 
+    test('a status this app does not know reads as in progress', () async {
+      final store = newDevice();
+      await store.write(project(status: 'abandoned'));
+      final back = (await store.record(project().key))!;
+      expect(back.fields['status'], 'inProgress');
+      expect(back.fields['finalImageId'], 'i1');
+    });
+
     test("the app's own rows read as stable records", () async {
       final store = newDevice();
       final clock = FakeClock(DateTime.utc(2026, 11, 19));
@@ -209,6 +222,8 @@ void main() {
         kind: RecordKind.project,
         id: p.id,
       )))!;
+      expect(record.fields['status'], 'todo');
+      expect(record.fields['finalImageId'], isNull);
       expect(record.fields['size'], {
         'kind': 'physical',
         'width': 16.0,

@@ -198,7 +198,7 @@ One JSON form per record, used by sync (§6) and later by project backups (M8, �
 
 - Field names are camelCase and stable; they are not Drift's generated `toJson` (HLD §6.3 suggested it), so renaming a Dart field can't change the format. `edits`, `derivedFrom` and view prefs embed their existing JSON (m1-design §4.2, m2-design §4.2–4.3) as objects.
 - Readers ignore unknown fields. A record with a higher `schemaVersion` than the app knows is kept as-is in `sync_state` (`held_json`) but not applied, and isn't pushed over; Settings shows "Update Filbert to sync everything." A lower one is migrated on read.
-- The hash (§6.3) is SHA-256 (`crypto`) of the record's canonical JSON: keys sorted at every level, no spaces, whole-number decimals as integers (§4.4). A second hash leaves out `updatedAt` and `updatedByDeviceId`, so the same change made on two devices compares equal (§6.3).
+- The hash (§6.3) is SHA-256 (`crypto`) of the record's canonical JSON: keys sorted at every level, no spaces, whole-number decimals as integers (§4.4). A second hash leaves out `updatedAt` and `updatedByDeviceId`, so the same change made on two devices compares equal (§6.3). Both hashes are computed with `schemaVersion` fixed at 1, so a new format alone doesn't make every record look changed (m7-design §4.2, 2026-12-16).
 
 As built in T5 (`packages/sync_engine`, `RecordCodec`):
 
