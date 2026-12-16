@@ -7,11 +7,15 @@ import '../../../app/layout.dart';
 import '../../../app/routes.dart';
 import '../../../app/shortcuts.dart';
 import '../../../core/units/unit_preference.dart';
+import '../../photos/data/image_providers.dart';
 import '../../photos/ui/add_photos.dart';
 import '../../photos/ui/photo_drop.dart';
 import '../../photos/ui/project_photos.dart';
+import '../../share/ui/select_mode.dart';
+import '../../share/ui/send_photos.dart';
 import '../data/project_providers.dart';
 import '../data/project_repository.dart';
+import '../../photos/domain/project_image.dart';
 import '../domain/project.dart';
 import '../domain/size_presets.dart';
 import 'delete_project.dart';
@@ -61,10 +65,48 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
     return (box.localToGlobal(Offset.zero) & box.size).contains(globalPosition);
   }
 
+  /// Select mode's app bar (m6-design §3.1): close, the count, and the
+  /// action, disabled while nothing is ticked.
+  PreferredSizeWidget _selectBar(
+    Project project,
+    List<String> ticked,
+    List<ProjectImage> images,
+    ShareKind kind,
+  ) {
+    final byId = {for (final i in images) i.id: i};
+    final photos = [for (final id in ticked) ?byId[id]];
+    return AppBar(
+      leading: IconButton(
+        tooltip: 'Cancel',
+        icon: const Icon(Icons.close),
+        onPressed: ref.read(shareSelectModeProvider(project.id).notifier).end,
+      ),
+      title: Text(
+        photos.isEmpty ? 'Select photos' : '${photos.length} selected',
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: FilledButton(
+            key: const ValueKey('share-send'),
+            onPressed: photos.isEmpty
+                ? null
+                : () => sendPhotos(context, ref, project, photos, kind),
+            child: Text(kind.actionLabel),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final project = widget.project;
     final repository = ref.watch(projectRepositoryProvider);
+    final selection = ref.watch(shareSelectModeProvider(project.id));
+    final selectMode = ref.read(shareSelectModeProvider(project.id).notifier);
+    final images = ref.watch(projectImagesProvider(project.id)).value ?? [];
+    final shareKind = ShareKind.current;
     return PhotoDropTarget(
       hint: (at) => _overReferenceSlot(at)
           ? 'Drop to set the reference'
@@ -85,34 +127,46 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
           ),
           KeyBinding(
             const SingleActivator(LogicalKeyboardKey.escape),
-            () => context.go(Routes.projectList),
+            // Escape leaves select mode first (m6-design §3.1).
+            () => selection != null
+                ? selectMode.end()
+                : context.go(Routes.projectList),
           ),
         ],
         child: Scaffold(
-          appBar: AppBar(
-            actions: [
-              PopupMenuButton<void>(
-                tooltip: 'More',
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    onTap: () => confirmAndDeleteProject(
-                      context,
-                      ref,
-                      project,
-                      beforeDelete: () => context.go(Routes.projectList),
+          appBar: selection != null && shareKind != null
+              ? _selectBar(project, selection.ids, images, shareKind)
+              : AppBar(
+                  actions: [
+                    PopupMenuButton<void>(
+                      tooltip: 'More',
+                      itemBuilder: (_) => [
+                        if (shareKind != null && images.isNotEmpty)
+                          PopupMenuItem(
+                            onTap: selectMode.start,
+                            child: Text(shareKind.menuLabel),
+                          ),
+                        PopupMenuItem(
+                          onTap: () => confirmAndDeleteProject(
+                            context,
+                            ref,
+                            project,
+                            beforeDelete: () => context.go(Routes.projectList),
+                          ),
+                          child: const Text('Delete project'),
+                        ),
+                      ],
                     ),
-                    child: const Text('Delete project'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            tooltip: shortcutTooltip('Add photos', commandKey('O')),
-            onPressed: () => addPhotos(context, ref, project.id),
-            icon: const Icon(Icons.add_a_photo_outlined),
-            label: const Text('Add photo'),
-          ),
+                  ],
+                ),
+          floatingActionButton: selection != null
+              ? null
+              : FloatingActionButton.extended(
+                  tooltip: shortcutTooltip('Add photos', commandKey('O')),
+                  onPressed: () => addPhotos(context, ref, project.id),
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: const Text('Add photo'),
+                ),
           body: CustomScrollView(
             slivers: [
               // The header is capped and centred on wide windows (m3-design

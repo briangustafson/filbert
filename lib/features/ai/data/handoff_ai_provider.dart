@@ -67,6 +67,8 @@ class SystemHandoffPlatform implements AiHandoffPlatform {
   Future<String?> chooseFolder({String? initial}) => getDirectoryPath(
     initialDirectory: initial,
     confirmButtonText: 'Save Photos Here',
+    // The Mac's panel hides New Folder unless asked.
+    canCreateDirectories: true,
   );
 
   @override
