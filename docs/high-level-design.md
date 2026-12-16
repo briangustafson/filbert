@@ -120,11 +120,10 @@ All records carry `id` (UUIDv7), `createdAt`, `updatedAt`, `updatedByDeviceId`, 
 | `name` | Mutable display name |
 | `nameIsDefault` | True while the name is the auto-generated date name (used for duplicate-name handling, §6.6) |
 | `sizeSpec` | Either an aspect ratio (`w:h`) or a physical size (`w`, `h`, `unit` = in/cm) |
-| `startNotes` | Goals, focus, style; optionally included in AI prompts |
-| `finalNotes` | Post-completion notes (M7) |
-| `status` | `inProgress` / `completed` |
+| `startNotes` | Notes (goals, focus, style, and after finishing); optionally included in AI prompts. No separate final notes (M7, Brian 2026-12-16) |
+| `status` | `todo` / `inProgress` / `completed` (M7, schema 5); new projects start as `todo` |
 | `referenceImageId` | Optional. The only record of which image is the reference (images carry no role field, so there's one source of truth after sync) |
-| `finalImageId` | Optional (M7); same approach as `referenceImageId` |
+| `finalImageId` | Optional (M7, schema 5); the final painting, same approach as `referenceImageId`. See [milestones/m7-design.md](milestones/m7-design.md) §4 |
 
 **ViewPrefs** (M2) — per-project viewing-aid settings (grid, value bands, color count, compare photo and opacity) as their own record keyed by project, so changing them neither reorders the project list nor conflicts with project edits during sync. See [milestones/m2-design.md](milestones/m2-design.md) §4.1.
 
@@ -403,11 +402,13 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 - Android: the share sheet (Instagram, Facebook, email…); macOS: save them to a folder. iOS with M9, web with M10.
 - Detailed design: [m6-design.md](milestones/m6-design.md). Built 2026-12-16.
 
-### M7 — Notebook
+### M7 — Project status
 
-- Mark an image as the final painting; mark project completed.
-- Final notes.
-- Browsable log of past projects (gallery view, timeline of progress photos per project), search and filter by name/notes/date/status.
+- Each project is To do, In progress or Completed; new projects start as To do. Mark a project completed, optionally picking its final painting then; set a photo as the final painting at any time.
+- The project's one Notes field serves after finishing too (no separate final notes).
+- Projects page filter: All / To do / In progress / Completed; the final painting becomes the cover.
+- Simplified 2026-12-16 from "Notebook": search, labels and a timeline view are later ideas.
+- Detailed design: [m7-design.md](milestones/m7-design.md).
 
 ### M8 — Project backup
 

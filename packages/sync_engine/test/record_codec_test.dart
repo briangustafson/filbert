@@ -23,6 +23,8 @@ final samples = {
     'size': {'kind': 'physical', 'width': 16.0, 'height': 20.0, 'unit': 'in'},
     'startNotes': 'Warm ground; block in the sky first.',
     'referenceImageId': '0193-image',
+    'status': 'completed',
+    'finalImageId': '0193-final',
   }),
   RecordKind.image: record(RecordKind.image, {
     'projectId': '0193-project',
@@ -71,7 +73,7 @@ void main() {
 
   test('the JSON has the §5 shape', () {
     final json = jsonDecode(codec.encode(samples[RecordKind.image]!)) as Map;
-    expect(json['schemaVersion'], 1);
+    expect(json['schemaVersion'], RecordCodec.current);
     expect(json['kind'], 'image');
     expect(json.keys, containsAll(['createdAt', 'updatedAt', 'deletedAt']));
     expect(json['edits'], isA<Map>(), reason: 'embedded, not a string');
@@ -154,33 +156,87 @@ void main() {
   });
 
   test('a higher schemaVersion is kept as it is, not read', () {
+    const newer = RecordCodec.current + 1;
     final json = jsonDecode(
       codec.encode(samples[RecordKind.image]!),
-    ) as Map<String, Object?>..['schemaVersion'] = 2;
+    ) as Map<String, Object?>..['schemaVersion'] = newer;
     final text = jsonEncode(json);
     final decoded = codec.decode(text);
     expect(decoded, isA<TooNewRecord>());
-    expect((decoded as TooNewRecord).schemaVersion, 2);
+    expect((decoded as TooNewRecord).schemaVersion, newer);
     expect(decoded.json, text);
   });
 
   test('a lower schemaVersion is migrated on read', () {
-    final v2 = RecordCodec(
-      schemaVersion: 2,
+    const next = RecordCodec.current + 1;
+    final later = RecordCodec(
+      schemaVersion: next,
       migrations: {
-        1: (m) => {...m, 'startNotes': '${m['startNotes']} (migrated)'},
+        ...RecordCodec.standardMigrations,
+        RecordCodec.current: (m) => {
+          ...m,
+          'startNotes': '${m['startNotes']} (migrated)',
+        },
       },
     );
-    final decoded =
-        v2.decode(codec.encode(samples[RecordKind.project]!)) as DecodedRecord;
+    final decoded = later.decode(
+      codec.encode(samples[RecordKind.project]!),
+    ) as DecodedRecord;
     expect(decoded.record.fields['startNotes'], endsWith('(migrated)'));
-    expect(jsonDecode(v2.encode(decoded.record))['schemaVersion'], 2);
+    expect(jsonDecode(later.encode(decoded.record))['schemaVersion'], next);
     expect(
-      const RecordCodec(schemaVersion: 2)
+      const RecordCodec(schemaVersion: next)
           .decode(codec.encode(samples[RecordKind.project]!)),
       isA<InvalidRecord>(),
       reason: 'no migration',
     );
+  });
+
+  group('version 1 (before M7)', () {
+    /// [sample] as an app before M7 wrote it.
+    String v1Json(SyncRecord sample) => jsonEncode(
+      jsonDecode(codec.encode(sample)) as Map<String, Object?>
+        ..['schemaVersion'] = 1
+        ..remove('status')
+        ..remove('finalImageId'),
+    );
+
+    test('a project reads as in progress, with no final painting', () {
+      final decoded =
+          codec.decode(v1Json(samples[RecordKind.project]!)) as DecodedRecord;
+      expect(decoded.record.fields['status'], 'inProgress');
+      expect(decoded.record.fields['finalImageId'], isNull);
+      expect(decoded.record.fields['name'], 'Harbour at dusk');
+    });
+
+    test('other kinds read unchanged, with the hash they had', () {
+      const before = RecordCodec(schemaVersion: 1, migrations: {});
+      for (final kind in [
+        RecordKind.image,
+        RecordKind.viewPrefs,
+        RecordKind.prompt,
+      ]) {
+        final decoded = codec.decode(v1Json(samples[kind]!)) as DecodedRecord;
+        expect(decoded.record.fields, samples[kind]!.fields, reason: '$kind');
+        expect(
+          codec.hash(decoded.record),
+          before.hash(samples[kind]!),
+          reason: '$kind: not uploaded again after updating',
+        );
+        expect(
+          codec.contentHash(decoded.record),
+          before.contentHash(samples[kind]!),
+        );
+      }
+    });
+
+    test('the hash leaves out the format version', () {
+      final sample = samples[RecordKind.image]!;
+      expect(
+        const RecordCodec(schemaVersion: 7).hash(sample),
+        codec.hash(sample),
+      );
+    });
   });
 
   group('invalid records', () {

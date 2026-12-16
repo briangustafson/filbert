@@ -22,7 +22,12 @@ class FakeProjectRepository implements ProjectRepository {
   final calls = <String>[];
 
   /// Adds a live project directly, without recording a call.
-  Project seed(String name, {DateTime? updatedAt}) {
+  Project seed(
+    String name, {
+    DateTime? updatedAt,
+    ProjectStatus status = ProjectStatus.todo,
+    String? finalImageId,
+  }) {
     final id = 'p${_nextId++}';
     final at = updatedAt ?? now;
     final project = Project(
@@ -32,6 +37,8 @@ class FakeProjectRepository implements ProjectRepository {
       size: const NoSize(),
       startNotes: '',
       referenceImageId: null,
+      status: status,
+      finalImageId: finalImageId,
       createdAt: at,
       updatedAt: at,
       updatedByDeviceId: 'test-device',
@@ -52,17 +59,55 @@ class FakeProjectRepository implements ProjectRepository {
   /// Sets the reference pointer, as `ImageRepository.setAsReference` does in
   /// the real database. Used by `FakeImageRepository`.
   void setReference(String projectId, String? imageId) {
-    final p = _get(projectId);
-    _projects[projectId] = Project(
-      id: p.id,
-      name: p.name,
-      nameIsDefault: p.nameIsDefault,
-      size: p.size,
-      startNotes: p.startNotes,
-      referenceImageId: imageId,
-      createdAt: p.createdAt,
-      updatedAt: now,
-      updatedByDeviceId: p.updatedByDeviceId,
+    _projects[projectId] = _changed(_get(projectId), referenceImageId: imageId);
+    _changes.add(null);
+  }
+
+  /// Sets the final painting, as `ImageRepository.setAsFinal` does in the
+  /// real database. Used by `FakeImageRepository`.
+  void setFinal(String projectId, String? imageId) {
+    _projects[projectId] = _changed(_get(projectId), finalImageId: imageId);
+    _changes.add(null);
+  }
+
+  /// [p] with the given pointers or status changed, updated [now].
+  Project _changed(
+    Project p, {
+    Object? referenceImageId = _same,
+    Object? finalImageId = _same,
+    ProjectStatus? status,
+  }) => Project(
+    id: p.id,
+    name: p.name,
+    nameIsDefault: p.nameIsDefault,
+    size: p.size,
+    startNotes: p.startNotes,
+    referenceImageId: referenceImageId == _same
+        ? p.referenceImageId
+        : referenceImageId as String?,
+    status: status ?? p.status,
+    finalImageId: finalImageId == _same
+        ? p.finalImageId
+        : finalImageId as String?,
+    createdAt: p.createdAt,
+    updatedAt: now,
+    updatedByDeviceId: p.updatedByDeviceId,
+  );
+
+  static const _same = Object();
+
+  @override
+  Future<void> setStatus(
+    String id,
+    ProjectStatus status, {
+    String? finalImageId,
+  }) async {
+    calls.add('setStatus $id ${status.name} $finalImageId');
+    final p = _get(id);
+    _projects[id] = _changed(
+      p,
+      status: status,
+      finalImageId: finalImageId ?? p.finalImageId,
     );
     _changes.add(null);
   }
@@ -106,6 +151,8 @@ class FakeProjectRepository implements ProjectRepository {
       size: size ?? p.size,
       startNotes: startNotes ?? p.startNotes,
       referenceImageId: p.referenceImageId,
+      status: p.status,
+      finalImageId: p.finalImageId,
       createdAt: p.createdAt,
       updatedAt: now,
       updatedByDeviceId: p.updatedByDeviceId,

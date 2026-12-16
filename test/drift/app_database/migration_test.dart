@@ -11,6 +11,7 @@ import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -156,6 +157,37 @@ void main() {
           project.toJson(),
         );
         expect(await db.select(db.prompts).get(), isEmpty);
+      },
+    );
+  });
+
+  test('v4 → v5: existing projects are in progress, with no final '
+      'painting', () async {
+    const project = v4.ProjectsData(
+      id: 'p1',
+      createdAt: 1,
+      updatedAt: 2,
+      updatedByDeviceId: 'd',
+      name: 'Still life',
+      nameIsDefault: 1,
+      sizeKind: 'none',
+      startNotes: 'Warm light',
+      referenceImageId: 'i1',
+    );
+    await verifier.testWithDataIntegrity(
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, old) => batch.insert(old.projects, project),
+      validateItems: (db) async {
+        final row = (await db.select(db.projects).get()).single;
+        expect(row.toJson(), {
+          ...project.toJson(),
+          'status': 'inProgress',
+          'finalImageId': null,
+        });
       },
     );
   });

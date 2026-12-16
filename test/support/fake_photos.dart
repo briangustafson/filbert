@@ -88,7 +88,11 @@ class FakeImageRepository implements ImageRepository {
     for (final project in projects.live) {
       final images = _live(project.id);
       if (images.isNotEmpty) {
-        covers[project.id] = coverOf(images, project.referenceImageId);
+        covers[project.id] = coverOf(
+          images,
+          project.referenceImageId,
+          finalImageId: project.finalImageId,
+        );
       }
     }
     return covers;
@@ -210,6 +214,13 @@ class FakeImageRepository implements ImageRepository {
   Future<void> setAsReference(String projectId, String? imageId) async {
     calls.add('setAsReference $projectId $imageId');
     projects.setReference(projectId, imageId);
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> setAsFinal(String projectId, String? imageId) async {
+    calls.add('setAsFinal $projectId $imageId');
+    projects.setFinal(projectId, imageId);
     _changes.add(null);
   }
 

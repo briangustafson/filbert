@@ -111,6 +111,8 @@ class SimDevice {
     'size': {'kind': 'none'},
     'startNotes': '',
     'referenceImageId': null,
+    'status': 'todo',
+    'finalImageId': null,
   });
 
   /// An image with its original and thumbnail on this device.

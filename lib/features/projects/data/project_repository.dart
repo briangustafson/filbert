@@ -19,7 +19,7 @@ abstract interface class ProjectRepository {
   Stream<Project?> watch(String id);
 
   /// Creates a project with defaults: a dated default name (§4.3), no size,
-  /// empty start notes.
+  /// empty start notes, status To do (m7-design §3.1).
   Future<Project> create();
 
   /// Changes only the given fields. Changing the name clears
@@ -40,6 +40,17 @@ abstract interface class ProjectRepository {
 
   /// Clears the tombstone. No-op if the project is live.
   Future<void> restore(String id);
+
+  /// Sets the project's status (m7-design §3.1). With [finalImageId], also
+  /// makes that image the final painting, in the same write (§3.2); it must
+  /// be live and belong to the project. Does nothing if nothing changes.
+  ///
+  /// Throws [ProjectNotFoundException] for an unknown or deleted project.
+  Future<void> setStatus(
+    String id,
+    ProjectStatus status, {
+    String? finalImageId,
+  });
 }
 
 class ProjectNotFoundException implements Exception {
@@ -101,6 +112,7 @@ class DriftProjectRepository implements ProjectRepository {
               updatedByDeviceId: _device.deviceId,
               name: name,
               nameIsDefault: true,
+              status: const Value(ProjectStatus.todo),
             ),
           );
       return _toProject(row);
@@ -139,6 +151,44 @@ class DriftProjectRepository implements ProjectRepository {
         changes = changes.copyWith(startNotes: Value(startNotes));
       }
       await _updateRow(id, changes);
+    });
+  }
+
+  @override
+  Future<void> setStatus(
+    String id,
+    ProjectStatus status, {
+    String? finalImageId,
+  }) {
+    return _db.transaction(() async {
+      final row = await _get(id);
+      if (row.deletedAt != null) throw ProjectNotFoundException(id);
+      if (finalImageId != null) {
+        final image =
+            await (_db.select(_db.images)..where(
+                  (i) => i.id.equals(finalImageId) & i.deletedAt.isNull(),
+                ))
+                .getSingleOrNull();
+        if (image == null || image.projectId != id) {
+          throw ArgumentError.value(
+            finalImageId,
+            'finalImageId',
+            'Not a live photo of this project',
+          );
+        }
+      }
+      final finalChanged =
+          finalImageId != null && finalImageId != row.finalImageId;
+      if (status == row.status && !finalChanged) return;
+      await _updateRow(
+        id,
+        _touch().copyWith(
+          status: Value(status),
+          finalImageId: finalChanged
+              ? Value(finalImageId)
+              : const Value.absent(),
+        ),
+      );
     });
   }
 
@@ -243,6 +293,8 @@ class DriftProjectRepository implements ProjectRepository {
     },
     startNotes: r.startNotes,
     referenceImageId: r.referenceImageId,
+    status: r.status,
+    finalImageId: r.finalImageId,
     createdAt: _time(r.createdAt),
     updatedAt: _time(r.updatedAt),
     updatedByDeviceId: r.updatedByDeviceId,

@@ -45,10 +45,34 @@ class InvalidRecord extends DecodeResult {
 /// `schemaVersion` than [schemaVersion] is [TooNewRecord]; a lower one is
 /// migrated on read by [migrations].
 class RecordCodec {
-  const RecordCodec({this.schemaVersion = current, this.migrations = const {}});
+  const RecordCodec({
+    this.schemaVersion = current,
+    this.migrations = standardMigrations,
+  });
 
-  /// The schema version this app writes.
-  static const current = 1;
+  /// The schema version this app writes. 2 adds a project's `status` and
+  /// `finalImageId` (m7-design §4.2).
+  static const current = 2;
+
+  /// The upgrades this app knows, by the version they upgrade from.
+  static const Map<int, Map<String, Object?> Function(Map<String, Object?>)>
+  standardMigrations = {1: _v1ToV2};
+
+  /// Projects written before status existed are in progress, with no final
+  /// painting (m7-design §4.2); other kinds are unchanged.
+  static Map<String, Object?> _v1ToV2(Map<String, Object?> json) =>
+      json['kind'] != RecordKind.project.wire
+      ? json
+      : {
+          ...json,
+          'status': json['status'] ?? 'inProgress',
+          'finalImageId': json['finalImageId'],
+        };
+
+  /// The `schemaVersion` hashes are computed with, whatever [schemaVersion]
+  /// is: so a new format alone doesn't make every record look changed and
+  /// upload again; only records whose fields changed do (m7-design §4.2).
+  static const hashedVersion = 1;
 
   final int schemaVersion;
 
@@ -68,6 +92,8 @@ class RecordCodec {
       (name: 'size', type: FieldType.object, nullable: false),
       (name: 'startNotes', type: FieldType.string, nullable: false),
       (name: 'referenceImageId', type: FieldType.string, nullable: true),
+      (name: 'status', type: FieldType.string, nullable: false),
+      (name: 'finalImageId', type: FieldType.string, nullable: true),
     ],
     RecordKind.image: [
       (name: 'projectId', type: FieldType.string, nullable: false),
@@ -198,13 +224,15 @@ class RecordCodec {
 
   /// SHA-256 of the canonical JSON: changes when anything in the record
   /// does (m3-design §6.3).
-  String hash(SyncRecord record) => _sha(encode(record));
+  String hash(SyncRecord record) =>
+      _sha(canonicalJson(toJson(record)..['schemaVersion'] = hashedVersion));
 
   /// As [hash], without who changed it when: two devices making the same
   /// change (say, renumbering the same default name) get the same content
   /// hash, so that isn't a conflict.
   String contentHash(SyncRecord record) {
     final json = toJson(record)
+      ..['schemaVersion'] = hashedVersion
       ..remove('updatedAt')
       ..remove('updatedByDeviceId');
     return _sha(canonicalJson(json));

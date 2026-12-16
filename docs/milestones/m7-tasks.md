@@ -1,0 +1,36 @@
+# M7 Tasks — Project status
+
+Design: [m7-design.md](m7-design.md) · Rules: [engineering-guidelines.md](../engineering-guidelines.md)
+
+Each task is roughly one PR. Workflow per task: short plan → approval → implement → tests pass and `flutter analyze` clean → tick the box. Tasks are listed in dependency order; "Depends on" names the tasks that must be merged first.
+
+## Before starting
+
+Nothing to set up. For the exit check (T4): sync signed in on the emulator (or Brian's phone) and the Mac, and a project with several photos.
+
+## Tasks
+
+- [x] **T1 — Schema 5 and sync**
+  - `status` and `finalImageId` on projects (§4.1): the columns, migration 4 → 5 with `make-migrations`, the `Project` fields, `ProjectRepository.setStatus`, `ImageRepository.setAsFinal`, and `coverOf` with the final painting first (§3.4, §5). The record format version 2 with the 1 → 2 migration and the hash fixed at version 1 (§4.2), and the conflict card's Status and Final painting (§4.3).
+  - *Done when:* unit tests for the migration, the codec, the repositories and the cover; widget test for the conflict card; existing sync tests pass.
+  - Depends on: —
+  - *Result:* `ProjectStatus { todo, inProgress, completed }` (`lib/core/projects/`, with labels and `fromWire`, unknown → In progress) and `Project.status` / `finalImageId`. Schema 5 adds `projects.status` (column default `inProgress`, so existing projects become In progress; `create` writes `todo`) and `final_image_id`. `ProjectRepository.setStatus(id, status, {finalImageId})` in one write, checking the photo is a live one of the project; `ImageRepository.setAsFinal`, sharing its check with `setAsReference`; covers put a live final painting first. Record format 2 (`RecordCodec.current`) with `standardMigrations` 1 → 2 for projects; both hashes use `schemaVersion` 1 (`hashedVersion`), so updating uploads only projects (m3-design §5 noted). The conflict card compares Status and shows both final paintings. Sync scenarios: status and final painting reach the other device; a new format alone pushes nothing (fails without the pin). 20 new app tests, 987 pass; sync_engine 64 pass.
+
+- [ ] **T2 — Final painting and status chip**
+  - **Set as final painting** / **Clear final painting** in the photo screen's ⋮ menu (§3.3), the "Final" badge in the grid, list and reference slot, the status chip beside the size chip with its To do / In progress / Completed menu, and the picker when choosing Completed (§3.1, §3.2).
+  - *Done when:* widget tests per §6; checked on the emulator.
+  - Depends on: T1
+
+- [ ] **T3 — Project cards and the filter**
+  - The card's "To do" and "Completed" marks (§3.4) and the **All · To do · In progress · Completed** switch, remembered in `app_meta.project_filter`, with its empty messages (§3.5).
+  - *Done when:* widget tests per §6; checked on the emulator and the Mac.
+  - Depends on: T1
+
+- [ ] **T4 — M7 flow and wrap-up**
+  - M7 flows in `app_flow_test.dart` on Android and macOS (§6); docs updated with what was built (HLD §4.1, §11).
+  - *Done when:* all flows pass on the emulator and on macOS; Brian's exit check (m7-design, exit criteria), including a completed project syncing from Android to the Mac.
+  - Depends on: T2, T3
+
+## Notes and later ideas
+
+- See m7-design §9: search, labels, sorting, a timeline view, a Notebook screen, the final painting first in the photo screen, a reference-vs-final composite, Ask AI using the final painting.
