@@ -266,6 +266,60 @@ void main() {
     });
   });
 
+  group('final painting badge (m7-design §3.3)', () {
+    Finder badgeIn(Finder tile) =>
+        find.descendant(of: tile, matching: find.text('Final'));
+
+    testWidgets('on the final photo in the grid only', (tester) async {
+      tester.view
+        ..physicalSize = const Size(800, 1600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      images.seed(projectId);
+      final painting = images.seed(projectId);
+      images.seed(projectId);
+      await pumpProject(tester);
+      expect(find.text('Final'), findsNothing);
+
+      await images.setAsFinal(projectId, painting.id);
+      await tester.pumpAndSettle();
+      expect(find.text('Final'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey(painting.id)),
+          matching: find.text('Final'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('on the reference tile when it is the final painting', (
+      tester,
+    ) async {
+      final reference = images.seed(projectId, asReference: true);
+      await images.setAsFinal(projectId, reference.id);
+      await pumpProject(tester);
+      expect(
+        badgeIn(
+          find.ancestor(of: referenceTile(), matching: find.byType(Card)),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('in select mode too', (tester) async {
+      final painting = images.seed(projectId);
+      await images.setAsFinal(projectId, painting.id);
+      await pumpProject(tester);
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share photos…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select photos'), findsOneWidget);
+      expect(find.text('Final'), findsOneWidget);
+    });
+  });
+
   group('list view', () {
     late FakeSettingsStore settings;
 
@@ -326,6 +380,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(settings.settings.photosAsList, isFalse);
       expect(gridTiles(), findsNWidgets(4));
+    });
+
+    testWidgets('the final painting\'s row says so after its date', (
+      tester,
+    ) async {
+      final painting = images.seed(projectId);
+      images.seed(projectId);
+      await images.setAsFinal(projectId, painting.id);
+      await pumpList(tester);
+      expect(find.text('Final'), findsOneWidget);
+      expect(
+        rowLabels(tester).where((l) => l.endsWith(', final painting')),
+        hasLength(1),
+      );
     });
 
     testWidgets('swiping left asks; Cancel keeps the photo', (tester) async {

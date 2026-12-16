@@ -23,6 +23,7 @@ import 'project_name_field.dart';
 import 'proportion_shape.dart';
 import 'size_picker.dart';
 import 'start_notes_field.dart';
+import 'status_chip.dart';
 
 /// A project: header (name, size, notes), reference slot, and photo
 /// grid (m1-design §3.3).
@@ -195,28 +196,35 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
                               repository.update(project.id, name: name),
                         ),
                         const SizedBox(height: 8),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: ActionChip(
-                            avatar: switch (dimsOf(project.size)) {
-                              (final w, final h) => ProportionShape(
-                                width: w,
-                                height: h,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ActionChip(
+                              avatar: switch (dimsOf(project.size)) {
+                                (final w, final h) => ProportionShape(
+                                  width: w,
+                                  height: h,
+                                ),
+                                null => const Icon(
+                                  Icons.aspect_ratio,
+                                  size: 18,
+                                ),
+                              },
+                              label: Text(sizeLabel(project.size)),
+                              tooltip: 'Canvas size',
+                              onPressed: () => showSizePicker(
+                                context,
+                                initial: project.size,
+                                defaultUnit: ref.read(
+                                  preferredLengthUnitProvider,
+                                ),
+                                onChanged: (size) =>
+                                    repository.update(project.id, size: size),
                               ),
-                              null => const Icon(Icons.aspect_ratio, size: 18),
-                            },
-                            label: Text(sizeLabel(project.size)),
-                            tooltip: 'Canvas size',
-                            onPressed: () => showSizePicker(
-                              context,
-                              initial: project.size,
-                              defaultUnit: ref.read(
-                                preferredLengthUnitProvider,
-                              ),
-                              onChanged: (size) =>
-                                  repository.update(project.id, size: size),
                             ),
-                          ),
+                            StatusChip(project: project),
+                          ],
                         ),
                         const SizedBox(height: 16),
                         StartNotesField(

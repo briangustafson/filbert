@@ -131,6 +131,7 @@ List<Widget> projectPhotoSlivers(
         padding: const EdgeInsets.only(bottom: 96),
         sliver: _PhotoList(
           images: grid,
+          finalImageId: project.finalImageId,
           selection: selection,
           onTick: selectMode.toggle,
         ),
@@ -153,6 +154,7 @@ List<Widget> projectPhotoSlivers(
             enabled: selection == null,
             child: _PhotoTile(
               image: grid[i],
+              isFinal: grid[i].id == project.finalImageId,
               selection: selection,
               onTick: () => selectMode.toggle(grid[i].id),
             ),
@@ -276,6 +278,8 @@ class _ReferenceTile extends ConsumerWidget {
                   ),
                 ),
                 ..._tickLayers(selection, image.id),
+                if (image.id == project.finalImageId)
+                  const _FinalBadge.corner(),
                 if (selection == null)
                   PositionedDirectional(
                     top: 4,
@@ -341,11 +345,15 @@ List<Widget> _tickLayers(ShareSelection? selection, String imageId) {
 class _PhotoTile extends StatelessWidget {
   const _PhotoTile({
     required this.image,
+    required this.isFinal,
     required this.selection,
     required this.onTick,
   });
 
   final ProjectImage image;
+
+  /// The project's final painting: shows the badge (m7-design §3.3).
+  final bool isFinal;
 
   /// Non-null in select mode.
   final ShareSelection? selection;
@@ -365,6 +373,7 @@ class _PhotoTile extends StatelessWidget {
           children: [
             ImageThumbnail(image: image),
             ..._tickLayers(selection, image.id),
+            if (isFinal) const _FinalBadge.corner(),
             Material(
               type: MaterialType.transparency,
               child: InkWell(
@@ -386,11 +395,13 @@ class _PhotoTile extends StatelessWidget {
 class _PhotoList extends ConsumerStatefulWidget {
   const _PhotoList({
     required this.images,
+    required this.finalImageId,
     required this.selection,
     required this.onTick,
   });
 
   final List<ProjectImage> images;
+  final String? finalImageId;
 
   /// Non-null in select mode.
   final ShareSelection? selection;
@@ -454,6 +465,7 @@ class _PhotoListState extends ConsumerState<_PhotoList> {
             enabled: widget.selection == null,
             child: _PhotoRow(
               image: image,
+              isFinal: image.id == widget.finalImageId,
               selection: widget.selection,
               onTick: () => widget.onTick(image.id),
             ),
@@ -467,11 +479,13 @@ class _PhotoListState extends ConsumerState<_PhotoList> {
 class _PhotoRow extends StatelessWidget {
   const _PhotoRow({
     required this.image,
+    required this.isFinal,
     required this.selection,
     required this.onTick,
   });
 
   final ProjectImage image;
+  final bool isFinal;
 
   /// Non-null in select mode: the tick sits at the row's start.
   final ShareSelection? selection;
@@ -487,7 +501,7 @@ class _PhotoRow extends StatelessWidget {
     final label = image.capturedAt == null ? 'Added $when' : when;
     final selection = this.selection;
     return Semantics(
-      label: 'Photo, $label',
+      label: isFinal ? 'Photo, $label, final painting' : 'Photo, $label',
       button: true,
       selected: selection?.numberOf(image.id) != null,
       excludeSemantics: true,
@@ -520,6 +534,7 @@ class _PhotoRow extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
               ),
+              if (isFinal) ...[const SizedBox(width: 8), const _FinalBadge()],
             ],
           ),
         ),
@@ -548,6 +563,41 @@ class _ImportProgressBar extends StatelessWidget {
         const SizedBox(height: 4),
         LinearProgressIndicator(value: progress.done / progress.total),
       ],
+    );
+  }
+}
+
+/// Marks the final painting (m7-design §3.3): a small label, in a
+/// thumbnail's bottom corner or after a list row's date.
+class _FinalBadge extends StatelessWidget {
+  const _FinalBadge() : _corner = false;
+
+  /// In a thumbnail's bottom-start corner.
+  const _FinalBadge.corner() : _corner = true;
+
+  final bool _corner;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final badge = Container(
+      key: const ValueKey('final-badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: colors.inverseSurface.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        'Final',
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: colors.onInverseSurface),
+      ),
+    );
+    if (!_corner) return badge;
+    return PositionedDirectional(
+      bottom: 6,
+      start: 6,
+      child: IgnorePointer(child: badge),
     );
   }
 }
