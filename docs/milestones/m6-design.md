@@ -1,6 +1,6 @@
 # M6 Detailed Design — Share photos
 
-Status: Agreed 2026-12-16.
+Status: Implemented (2026-12-16); agreed 2026-12-16.
 Parent docs: [high-level-design.md](../high-level-design.md) · [engineering-guidelines.md](../engineering-guidelines.md) · [m2-design.md](m2-design.md) · [m3-design.md](m3-design.md) · [m4-design.md](m4-design.md)
 
 M6 lets the painter pick several of a project's photos, in order, and send them out together: on Android to any app through the share sheet (Instagram, Facebook, email…), on the Mac into a folder, from which they can be posted on instagram.com or facebook.com or attached to an email. Export (m2-design §3.5) stays the way to send one photo, with or without viewing aids.
@@ -142,8 +142,7 @@ lib/features/share/
 - **Unit:** `ShareSelection` (tick order, untick renumbering, clear, ticks of deleted photos dropped); file names (order, cleaning, the ` (2)` rule against existing files in a temp folder).
 - **Widget** (fakes for `PhotoSharer` and `RenderService`): the menu item per platform and its absence without photos; entering and leaving select mode (✕, Escape, after success); numbering on tiles and list rows; taps tick instead of opening; swipe-delete and the Delete key off while selecting; the progress line, and ✕, the action and ticks waiting while it shows; a cancelled folder dialog renders nothing; each failure message.
 - **Integration** (`app_flow_test.dart`):
-  - Android: pick three photos in a set order and share; the fake sharer receives three JPEGs in that order with full-resolution sizes (the real share sheet can't be driven in a test).
-  - macOS: pick three photos and save to a temp folder (the folder dialog faked); the folder has `<name> 1.jpg`…`3.jpg` with each photo's cropped size.
+  - One M6 flow on both platforms: a project with three photos, the first cropped by Find canvas; select mode from the menu; the third and then the first ticked; Share / Save…. The real `SystemPhotoSharer`, with the share sheet, the folder dialog and Finder recorded or answered (a test can't drive them). Checks: `<name> 1.jpg` and `<name> 2.jpg` in the ticked order, each JPEG at its photo's edited full-resolution size (the cropped one smaller than its original), select mode ended, and on the Mac Finder asked to show those two files.
 - **By Brian:** the exit check (an Instagram carousel from Android; a folder on the Mac).
 
 ---

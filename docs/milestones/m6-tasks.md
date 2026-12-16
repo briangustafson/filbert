@@ -22,10 +22,11 @@ Nothing to set up. For the exit check (T3): the Instagram app signed in on Brian
   - Depends on: T1
   - *Result:* "Preparing photos… N of M" (or "Preparing photo…") and a bar under the select-mode app bar (`PhotoSendProgress`, `SendProgressBar`); ✕, Share / Save…, Escape and ticking wait while it shows. The share sheet gets copies named `<project> 1.jpg`… in a new `share-<time>` folder in the exports cache. Messages: "Couldn't prepare photo N.", "Couldn't open the share sheet.", "Couldn't save the photos."; select mode stays on after each. Checked on emulator-5554: 2 of 3 photos ticked out of grid order, progress shown, the share sheet showed "Sharing 2 images" in the ticked order (files `2026-12-16 1.jpg`, `2.jpg`), and select mode ended when it closed. Progress line checked on the Mac by Brian. 4 new tests; 967 pass.
 
-- [ ] **T3 — M6 flow and wrap-up**
+- [x] **T3 — M6 flow and wrap-up**
   - M6 flows in `app_flow_test.dart` on Android and macOS (§6); docs updated with what was built (HLD §8.4, §11).
   - *Done when:* all flows pass on the emulator and on macOS; Brian posts a carousel to Instagram from Android and saves a folder on the Mac (exit criteria).
   - Depends on: T2
+  - *Result:* The M6 flow (Android and macOS) adds three photos, crops the first with Find canvas, ticks the third then the first, and sends them through the real `SystemPhotoSharer` (share sheet, folder dialog and Finder recorded or answered): `<name> 1.jpg` (1600 × 1200) and `<name> 2.jpg` (909 × 719, cropped), in the ticked order, each at its photo's edited full size; on the Mac Finder is asked to show both. All flows pass on macOS (6) and on the emulator (5, M5 skipped); 967 unit tests pass. Docs: HLD §8.4 and §11 M6 built; m6-design status and §6. Brian's exit check passed (2026-12-16): a carousel posted to Instagram from his phone in tick order, and photos saved to a folder on the Mac in order with their crops.
 
 ## Notes and later ideas
 
