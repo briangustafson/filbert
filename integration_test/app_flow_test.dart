@@ -1,7 +1,8 @@
 // End-to-end flows on an Android emulator (m1-design §8, m2-design §7,
 // m3-design §12): M1's photo editing, M2's viewing aids and export, and
-// M3's sync between two devices, M4's Ask AI (m4-design §7), and M5's
-// print setup on the Mac (m5-design §7).
+// M3's sync between two devices, M4's Ask AI (m4-design §7), M5's
+// print setup on the Mac (m5-design §7), and M6's Share photos
+// (m6-design §6).
 //
 //   flutter test integration_test -d emulator-5554
 //   flutter test integration_test -d macos
@@ -55,7 +56,10 @@ import 'package:filbert/features/sync/data/sync_providers.dart';
 import 'package:filbert/features/sync/data/sync_settings.dart';
 import 'package:filbert/core/auth/auth_service.dart';
 import 'package:filbert/features/photos/data/photo_imports.dart';
+import 'package:filbert/core/imaging/render_geometry.dart';
+import 'package:filbert/features/export/data/render_service.dart';
 import 'package:filbert/features/print/data/print_service.dart';
+import 'package:filbert/features/share/data/photo_sharer.dart';
 import 'package:sync_engine/sync_engine.dart';
 import 'package:sync_engine/testing.dart';
 import 'package:filbert/features/view_aids/ui/shaded_image.dart';
@@ -545,6 +549,122 @@ void main() {
     },
     skip: !Platform.isMacOS,
   );
+
+  testWidgets('M6: share two of three photos, in the order ticked; the files '
+      'are each photo with its crop at full size', (tester) async {
+    final out = await Directory.systemTemp.createTemp('share_flow');
+    addTearDown(() => out.delete(recursive: true));
+    final shared = <List<File>>[];
+    final revealed = <List<String>>[];
+    final (:container, db: _, files: _) = await _pumpApp(
+      tester,
+      overrides: [
+        // The share sheet, the folder dialog and Finder can't be driven:
+        // they're recorded or answered. Everything else is real: the
+        // renders, the named copies, the writes.
+        photoSharerProvider.overrideWith(
+          (ref) => SystemPhotoSharer(
+            ref.watch(settingsStoreProvider),
+            exportsDir: ref.watch(fileStoreProvider).exportsDir,
+            clock: ref.watch(clockProvider),
+            dialog: ({initialDirectory}) async => out.path,
+            shareFiles: (files) async => shared.add(files),
+            reveal: (paths) async => revealed.add(paths),
+          ),
+        ),
+      ],
+    );
+
+    _phase('M6 a project with three photos, the first cropped');
+    final projectId = await _newProject(tester, container);
+    for (var i = 0; i < 3; i++) {
+      await _tap(tester, find.text('Add photo'));
+      await _chooseFromDevice(tester);
+      await _pumpUntil(tester, find.byType(CornersCanvas));
+      await _pumpUntil(tester, _enabledButton('Find canvas'));
+      await _tap(tester, find.text(i == 0 ? 'Apply' : 'Skip'));
+      await _pumpUntil(tester, find.text('Add photo'));
+    }
+    final photos = await container
+        .read(imageRepositoryProvider)
+        .watchForProject(projectId)
+        .first;
+    expect(photos, hasLength(3));
+    final first = photos.firstWhere((p) => !p.edits.isNone);
+    final third = photos.lastWhere((p) => p.edits.isNone);
+    final name =
+        (await container
+                .read(projectRepositoryProvider)
+                .watch(projectId)
+                .first)!
+            .name;
+
+    _phase('M6 select two photos and send them');
+    final mac = Platform.isMacOS;
+    await _tap(tester, find.byTooltip('More'));
+    await _tap(
+      tester,
+      find.text(mac ? 'Save photos to folder…' : 'Share photos…'),
+    );
+    await _tap(tester, find.byKey(ValueKey('share-tick-${third.id}')));
+    await _tap(tester, find.byKey(ValueKey('share-tick-${first.id}')));
+    await _pumpUntil(tester, find.text('2 selected'));
+    await _tap(tester, find.byKey(const ValueKey('share-send')));
+    await _pumpUntil(tester, find.text('Select photos'), gone: true);
+    await _pumpUntil(
+      tester,
+      find.text('2 selected'),
+      gone: true,
+      timeout: _long,
+    );
+
+    _phase('M6 check the files');
+    final List<File> sent;
+    if (mac) {
+      sent = [
+        for (final n in [1, 2]) File('${out.path}/$name $n.jpg'),
+      ];
+      expect(revealed, [
+        [for (final f in sent) f.path],
+      ]);
+    } else {
+      sent = shared.single;
+    }
+    expect(
+      [for (final f in sent) f.uri.pathSegments.last],
+      ['$name 1.jpg', '$name 2.jpg'],
+    );
+    for (final (file, photo) in [(sent[0], third), (sent[1], first)]) {
+      final size = await _jpegSize(file);
+      final expected = RenderPlan.forEdits(
+        sourceWidth: photo.width,
+        sourceHeight: photo.height,
+        edits: photo.edits,
+        maxLongEdge: OpenCvRenderService.maxLongEdge,
+        maxDecodeLongEdge: OpenCvRenderService.maxLongEdge,
+      ).outputSize;
+      debugPrint('APP FLOW: ${file.uri.pathSegments.last} $size');
+      expect(size, expected);
+    }
+    expect(
+      (await _jpegSize(sent[1])).$1 * (await _jpegSize(sent[1])).$2,
+      lessThan(first.width * first.height),
+      reason: 'the crop is applied',
+    );
+    _phase('M6 done');
+  });
+}
+
+/// A JPEG's width and height, read from its header.
+Future<(int, int)> _jpegSize(File file) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(
+    await file.readAsBytes(),
+  );
+  final descriptor = await ui.ImageDescriptor.encoded(buffer);
+  final size = (descriptor.width, descriptor.height);
+  descriptor.dispose();
+  buffer.dispose();
+  return size;
 }
 
 /// Opens [location] in [device]'s app (a `_Device` or a

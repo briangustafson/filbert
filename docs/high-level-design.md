@@ -308,7 +308,7 @@ Changed 2026-12-16 from an Instagram-only share to a general one (m6-design §2)
 - **Android / iOS**: the system share sheet, so any app can take them: Instagram (Feed, Story, Messages; several photos make a carousel), Facebook, email…
 - **macOS**: **Save photos to folder…**, named in order, for posting on instagram.com or facebook.com or attaching to email.
 - **Web** (M10): to decide then.
-- Detailed design: [m6-design.md](milestones/m6-design.md).
+- Detailed design: [m6-design.md](milestones/m6-design.md). Built 2026-12-16.
 
 ### 8.5 Printing (M5)
 
@@ -401,7 +401,7 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 
 - Pick several of a project's photos, in order, and send them out together (changed 2026-12-16 from "Share to Instagram").
 - Android: the share sheet (Instagram, Facebook, email…); macOS: save them to a folder. iOS with M9, web with M10.
-- Detailed design: [m6-design.md](milestones/m6-design.md).
+- Detailed design: [m6-design.md](milestones/m6-design.md). Built 2026-12-16.
 
 ### M7 — Notebook
 
