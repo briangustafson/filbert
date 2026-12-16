@@ -1,6 +1,6 @@
 # M5 Detailed Design — Print setup
 
-Status: Agreed 2026-12-15.
+Status: Implemented (2026-12-15); agreed 2026-12-15.
 Parent docs: [high-level-design.md](../high-level-design.md) · [engineering-guidelines.md](../engineering-guidelines.md) · [m1-design.md](m1-design.md) · [m2-design.md](m2-design.md) · [m3-design.md](m3-design.md)
 
 M5 lets the painter print a photo at the painting's real size, or any other, on a home printer or through a print shop. A painting larger than the paper is split across pages, with overlap, labels and marks for taping them together, and a ruler to check the printer kept the scale. **macOS only** for now; the web version gets it with M10, and Android and iOS maybe later (low priority).
@@ -182,7 +182,7 @@ M5 lets the painter print a photo at the painting's real size, or any other, on 
 | PDF | Unit tests on the built document: page count (with and without the overview) and size in points, one image object shared by all pages, and every line of text inside the sheet in Helvetica's widths. **Golden tests** of sheets (overview, a middle page, a one-page print with edges left out) drawn by `PrintSheetPainter` from the same `PrintSheets` as the PDF, without their text; they run in `flutter test` and CI. (Text left out after T4, approved by Brian: hosts draw letters differently even in the test font, so goldens made on the Mac failed on CI's Linux; what the text says and that it fits are unit-tested.) (Changed in T2, approved by Brian: rasterising the PDF with `Printing.raster` works only inside the Mac app, which is sandboxed from the goldens and isn't run by CI.) The real PDF is checked by eye in T4. |
 | Preview | Golden test of the preview painter for a 2 × 2 tiling. |
 | Screen | Widget tests: Print… and ⌘P on the Mac only; true size only with a physical size; custom size linked to the proportions; Leave out edges and the size line; Overlap and Overview only when tiled; Include presets; settings remembered; where the preview places the pages; Save, Print, a cancelled dialog, a failure and the 100-page question with a fake service and PDF build. No preview golden: the sheets' goldens (above) cover how pages look (changed in T3, approved by Brian). |
-| Flow | **M5 flow** in `app_flow_test.dart` (macOS): open a photo, Print…, true size across pages, Save PDF; the saved PDF has the expected pages. Android flows unchanged (no Print… there). |
+| Flow | **M5 flow** in `app_flow_test.dart` (macOS; skipped elsewhere): a 20 × 16 in project, a photo cropped by Find canvas, Print… from the photo menu, true size across Letter pages, Save PDF… (the save dialog answers a temp file; the render, the PDF and the write are real); the saved PDF has one Letter page per tile plus the overview, and the picture embedded once. The print dialog can't be driven by a test: Brian's print covers it. Android flows unchanged (no Print… there). |
 | Manual | Brian prints a tiled true-size print on his printer, tapes it, and measures; and opens the saved PDF in Preview. |
 
 ---
