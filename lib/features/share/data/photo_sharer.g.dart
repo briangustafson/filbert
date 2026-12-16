@@ -48,4 +48,4 @@ final class PhotoSharerProvider
   }
 }
 
-String _$photoSharerHash() => r'29df0d7a8e1882384dea4fab9ee008e398aa0c24';
+String _$photoSharerHash() => r'72a883bba15cc4ee088392e2ce5035450794214f';

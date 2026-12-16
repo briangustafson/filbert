@@ -19,10 +19,15 @@ class FakeRenderService implements RenderService {
   Completer<void>? gate;
   Object? failNext;
 
+  /// The request (from 0) that fails, if any.
+  int? failAt;
+
   @override
   Future<File> export(ProjectImage image, ExportOptions options) async {
     requests.add((image, options));
+    final index = requests.length - 1;
     await gate?.future;
+    if (index == failAt) throw StateError('render $index');
     final failure = failNext;
     if (failure != null) {
       failNext = null;

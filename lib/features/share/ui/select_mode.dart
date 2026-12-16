@@ -52,10 +52,62 @@ class ShareSelectMode extends _$ShareSelectMode {
 
   void end() => state = null;
 
-  /// Ticks or unticks [imageId]; ignored when select mode is off.
+  /// Ticks or unticks [imageId]; ignored when select mode is off or the
+  /// photos are being prepared.
   void toggle(String imageId) {
     final selection = state;
-    if (selection != null) state = selection.toggle(imageId);
+    if (selection == null) return;
+    if (ref.read(photoSendProgressProvider(projectId)) != null) return;
+    state = selection.toggle(imageId);
+  }
+}
+
+/// How far preparing the picked photos has got (m6-design §4.3): photos
+/// [done] of [total]; null when not preparing.
+typedef SendProgress = ({int done, int total});
+
+/// The progress of sending a project's picked photos, shown under select
+/// mode's app bar. Lives while the project screen watches it.
+@riverpod
+class PhotoSendProgress extends _$PhotoSendProgress {
+  @override
+  SendProgress? build(String projectId) => null;
+
+  /// Ignored once the screen has gone.
+  void set(SendProgress? progress) {
+    if (ref.mounted) state = progress;
+  }
+}
+
+/// "Preparing photos… 2 of 5" and a bar, under select mode's app bar.
+class SendProgressBar extends StatelessWidget implements PreferredSizeWidget {
+  const SendProgressBar({super.key, required this.progress});
+
+  final SendProgress progress;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(36);
+
+  @override
+  Widget build(BuildContext context) {
+    final current = (progress.done + 1).clamp(1, progress.total);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            progress.total == 1
+                ? 'Preparing photo…'
+                : 'Preparing photos… $current of ${progress.total}',
+            key: const ValueKey('share-progress'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(value: progress.done / progress.total),
+        ],
+      ),
+    );
   }
 }
 

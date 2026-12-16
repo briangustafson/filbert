@@ -13,9 +13,10 @@ import 'select_mode.dart';
 
 /// Sends [photos], in order, by [kind] (m6-design §4): on the Mac the
 /// folder is asked for first, so a cancelled dialog renders nothing; each
-/// photo is its edited view at full resolution with no aids (§4.3). Select
-/// mode ends once they're shared or saved; saved photos are then shown in
-/// Finder.
+/// photo is its edited view at full resolution with no aids (§4.3), one
+/// after another, with progress under the app bar. Select mode ends once
+/// they're shared or saved, and saved photos are shown in Finder; after a
+/// failure (§4.4) it stays on, so the user can try again.
 Future<void> sendPhotos(
   BuildContext context,
   WidgetRef ref,
@@ -27,29 +28,42 @@ Future<void> sendPhotos(
   final sharer = ref.read(photoSharerProvider);
   final render = ref.read(renderServiceProvider);
   final mode = ref.read(shareSelectModeProvider(project.id).notifier);
+  final progress = ref.read(photoSendProgressProvider(project.id).notifier);
 
   String? folder;
-  List<String>? saved;
   if (kind == ShareKind.folder) {
     folder = await sharer.chooseFolder();
     if (folder == null) return;
   }
+
+  final files = <File>[];
+  for (final (i, photo) in photos.indexed) {
+    progress.set((done: i, total: photos.length));
+    try {
+      files.add(await render.export(photo, const ExportOptions()));
+    } catch (e) {
+      debugPrint('Preparing photo ${i + 1} failed: $e');
+      progress.set(null);
+      await showMessage(navigator, "Couldn't prepare photo ${i + 1}.");
+      return;
+    }
+  }
+  progress.set(null);
+
+  List<String>? saved;
   try {
-    final files = <File>[
-      for (final photo in photos)
-        await render.export(photo, const ExportOptions()),
-    ];
     if (folder != null) {
       saved = await sharer.saveToFolder(files, folder, project.name);
     } else {
-      await sharer.share(files);
+      await sharer.share(files, project.name);
     }
-  } catch (_) {
+  } catch (e) {
+    debugPrint('Sending photos failed: $e');
     await showMessage(
       navigator,
-      kind == ShareKind.folder
+      folder != null
           ? "Couldn't save the photos."
-          : "Couldn't share the photos.",
+          : "Couldn't open the share sheet.",
     );
     return;
   }

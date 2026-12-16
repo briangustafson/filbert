@@ -8,6 +8,7 @@ class FakePhotoSharer implements PhotoSharer {
   String? folderToChoose = '/tmp/chosen';
   var folderDialogs = 0;
   final shared = <List<File>>[];
+  final sharedNames = <String>[];
   final saved = <({List<File> files, String folder, String projectName})>[];
   final revealed = <List<String>>[];
   Object? failNext;
@@ -19,9 +20,10 @@ class FakePhotoSharer implements PhotoSharer {
   }
 
   @override
-  Future<void> share(List<File> files) async {
+  Future<void> share(List<File> files, String projectName) async {
     _maybeFail();
     shared.add(files);
+    sharedNames.add(projectName);
   }
 
   @override

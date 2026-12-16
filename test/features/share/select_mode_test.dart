@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:filbert/app/routes.dart';
 import 'package:filbert/core/settings/app_settings.dart';
 import 'package:filbert/features/share/data/photo_sharer.dart';
@@ -149,9 +152,83 @@ void main() {
     expect(sharer.shared, isEmpty);
   });
 
-  testWidgets('a failure says so and keeps select mode', (tester) async {
+  testWidgets('progress while preparing; ticks, Cancel and Share wait', (
+    tester,
+  ) async {
     final a = images.seed(projectId);
-    exports.failNext = StateError('render');
+    final b = images.seed(projectId);
+    final c = images.seed(projectId);
+    await pumpProject(tester);
+    await startSelecting(tester, 'Share photos…');
+    await tick(tester, a.id);
+    await tick(tester, b.id);
+
+    final first = exports.gate = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('share-send')));
+    await tester.pump();
+    expect(find.text('Preparing photos… 1 of 2'), findsOneWidget);
+    expect(sendButton(tester).onPressed, isNull);
+    expect(
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byKey(ValueKey('share-tick-${c.id}')));
+    await tester.pump();
+    expect(numberOn(tester, c.id), isNull, reason: 'ticks wait');
+
+    final second = exports.gate = Completer<void>();
+    first.complete();
+    await tester.pump();
+    expect(find.text('Preparing photos… 2 of 2'), findsOneWidget);
+
+    second.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('share-progress')), findsNothing);
+    expect(sharer.shared.single, hasLength(2));
+    expect(sharer.sharedNames.single, 'Harbor');
+    expect(find.text('Select photos'), findsNothing);
+  });
+
+  testWidgets('one photo: "Preparing photo…"', (tester) async {
+    final a = images.seed(projectId);
+    await pumpProject(tester);
+    await startSelecting(tester, 'Share photos…');
+    await tick(tester, a.id);
+    final gate = exports.gate = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('share-send')));
+    await tester.pump();
+    expect(find.text('Preparing photo…'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a photo that fails to prepare is named; nothing is sent; '
+      'select mode stays', (tester) async {
+    final a = images.seed(projectId);
+    final b = images.seed(projectId);
+    exports.failAt = 1;
+    await pumpProject(tester);
+    await startSelecting(tester, 'Share photos…');
+    await tick(tester, a.id);
+    await tick(tester, b.id);
+
+    await tester.tap(find.byKey(const ValueKey('share-send')));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Couldn't prepare photo 2."), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.byKey(const ValueKey('share-progress')), findsNothing);
+    expect(sendButton(tester).onPressed, isNotNull, reason: 'can try again');
+    expect(sharer.shared, isEmpty);
+  });
+
+  testWidgets("a share sheet that won't open says so", (tester) async {
+    final a = images.seed(projectId);
+    sharer.failNext = StateError('share');
     await pumpProject(tester);
     await startSelecting(tester, 'Share photos…');
     await tick(tester, a.id);
@@ -159,11 +236,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('share-send')));
     await tester.pumpAndSettle();
 
-    expect(find.text("Couldn't share the photos."), findsOneWidget);
+    expect(find.text("Couldn't open the share sheet."), findsOneWidget);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
-    expect(sharer.shared, isEmpty);
   });
 
   testWidgets('a photo deleted while ticked drops out', (tester) async {
@@ -238,6 +314,25 @@ void main() {
         ['/Users/me/Out/Harbor 1.jpg', '/Users/me/Out/Harbor 2.jpg'],
       ], reason: 'shown in Finder, selected');
       expect(find.text('Select photos'), findsNothing);
+    }, variant: mac);
+
+    testWidgets("a write that fails says so; select mode stays", (
+      tester,
+    ) async {
+      final a = images.seed(projectId);
+      sharer.failNext = const FileSystemException('full');
+      await pumpProject(tester);
+      await startSelecting(tester, 'Save photos to folder…');
+      await tick(tester, a.id);
+
+      await tester.tap(find.text('Save…'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Couldn't save the photos."), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(sharer.revealed, isEmpty);
     }, variant: mac);
 
     testWidgets('Escape leaves select mode before leaving the project', (

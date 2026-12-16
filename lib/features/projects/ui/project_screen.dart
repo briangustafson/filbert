@@ -66,20 +66,26 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
   }
 
   /// Select mode's app bar (m6-design §3.1): close, the count, and the
-  /// action, disabled while nothing is ticked.
+  /// action, disabled while nothing is ticked. While the photos are being
+  /// prepared ([progress]) it shows how far it has got, and close and the
+  /// action are disabled.
   PreferredSizeWidget _selectBar(
     Project project,
     List<String> ticked,
     List<ProjectImage> images,
     ShareKind kind,
+    SendProgress? progress,
   ) {
+    final busy = progress != null;
     final byId = {for (final i in images) i.id: i};
     final photos = [for (final id in ticked) ?byId[id]];
     return AppBar(
       leading: IconButton(
         tooltip: 'Cancel',
         icon: const Icon(Icons.close),
-        onPressed: ref.read(shareSelectModeProvider(project.id).notifier).end,
+        onPressed: busy
+            ? null
+            : ref.read(shareSelectModeProvider(project.id).notifier).end,
       ),
       title: Text(
         photos.isEmpty ? 'Select photos' : '${photos.length} selected',
@@ -89,13 +95,14 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
           padding: const EdgeInsetsDirectional.only(end: 8),
           child: FilledButton(
             key: const ValueKey('share-send'),
-            onPressed: photos.isEmpty
+            onPressed: photos.isEmpty || busy
                 ? null
                 : () => sendPhotos(context, ref, project, photos, kind),
             child: Text(kind.actionLabel),
           ),
         ),
       ],
+      bottom: progress == null ? null : SendProgressBar(progress: progress),
     );
   }
 
@@ -104,6 +111,7 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
     final project = widget.project;
     final repository = ref.watch(projectRepositoryProvider);
     final selection = ref.watch(shareSelectModeProvider(project.id));
+    final progress = ref.watch(photoSendProgressProvider(project.id));
     final selectMode = ref.read(shareSelectModeProvider(project.id).notifier);
     final images = ref.watch(projectImagesProvider(project.id)).value ?? [];
     final shareKind = ShareKind.current;
@@ -128,14 +136,16 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
           KeyBinding(
             const SingleActivator(LogicalKeyboardKey.escape),
             // Escape leaves select mode first (m6-design §3.1).
-            () => selection != null
-                ? selectMode.end()
-                : context.go(Routes.projectList),
+            () => switch ((selection, progress)) {
+              (_, _?) => null, // preparing photos: wait
+              (_?, null) => selectMode.end(),
+              (null, null) => context.go(Routes.projectList),
+            },
           ),
         ],
         child: Scaffold(
           appBar: selection != null && shareKind != null
-              ? _selectBar(project, selection.ids, images, shareKind)
+              ? _selectBar(project, selection.ids, images, shareKind, progress)
               : AppBar(
                   actions: [
                     PopupMenuButton<void>(
