@@ -1,6 +1,7 @@
 // End-to-end flows on an Android emulator (m1-design §8, m2-design §7,
 // m3-design §12): M1's photo editing, M2's viewing aids and export, and
-// M3's sync between two devices, M4's Ask AI (m4-design §7).
+// M3's sync between two devices, M4's Ask AI (m4-design §7), and M5's
+// print setup on the Mac (m5-design §7).
 //
 //   flutter test integration_test -d emulator-5554
 //   flutter test integration_test -d macos
@@ -54,10 +55,12 @@ import 'package:filbert/features/sync/data/sync_providers.dart';
 import 'package:filbert/features/sync/data/sync_settings.dart';
 import 'package:filbert/core/auth/auth_service.dart';
 import 'package:filbert/features/photos/data/photo_imports.dart';
+import 'package:filbert/features/print/data/print_service.dart';
 import 'package:sync_engine/sync_engine.dart';
 import 'package:sync_engine/testing.dart';
 import 'package:filbert/features/view_aids/ui/shaded_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +71,11 @@ import '../test/support/synthetic_canvas.dart';
 /// The app with a real, empty in-memory database and files in a temp
 /// folder; only the photo picker is faked.
 Future<({ProviderContainer container, AppDatabase db, FileStore files})>
-_pumpApp(WidgetTester tester, {bool autoCrop = true}) async {
+_pumpApp(
+  WidgetTester tester, {
+  bool autoCrop = true,
+  List<Override> overrides = const [],
+}) async {
   final root = await Directory.systemTemp.createTemp('app_flow');
   addTearDown(() => root.delete(recursive: true));
   const clock = SystemClock();
@@ -87,6 +94,7 @@ _pumpApp(WidgetTester tester, {bool autoCrop = true}) async {
       ),
       fileStoreProvider.overrideWithValue(files),
       photoSourceProvider.overrideWithValue(_SyntheticPhotoSource(root)),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
@@ -449,11 +457,106 @@ void main() {
     expect(mac.handoff.shares.single.files, hasLength(2));
     _phase('M4 done');
   });
+
+  testWidgets(
+    'M5: print a photo at true size across pages; Save PDF writes them',
+    (tester) async {
+      final out = await Directory.systemTemp.createTemp('print_flow');
+      addTearDown(() => out.delete(recursive: true));
+      final pdfPath = '${out.path}/print.pdf';
+      final suggested = <String>[];
+      final (:container, db: _, files: _) = await _pumpApp(
+        tester,
+        overrides: [
+          // The Mac's save dialog can't be driven: it answers a temp file.
+          // Everything else is real: the render, the PDF, the write.
+          printServiceProvider.overrideWith(
+            (ref) => MacPrintService(
+              ref.watch(settingsStoreProvider),
+              dialog: ({required suggestedName, initialDirectory}) async {
+                suggested.add(suggestedName);
+                return pdfPath;
+              },
+            ),
+          ),
+        ],
+      );
+
+      _phase('M5 a 20 × 16 in project with a cropped photo');
+      final projectId = await _newProject(tester, container);
+      await container
+          .read(projectRepositoryProvider)
+          .update(
+            projectId,
+            size: const PhysicalSize(20, 16, LengthUnit.inches),
+          );
+      await _tap(tester, find.text('Add photo'));
+      await _chooseFromDevice(tester);
+      await _pumpUntil(tester, find.byType(CornersCanvas));
+      await _pumpUntil(tester, _enabledButton('Find canvas'));
+      await _tap(tester, find.text('Apply'));
+      await _pumpUntil(tester, find.text('Add photo'));
+      final photo =
+          (await container
+                  .read(imageRepositoryProvider)
+                  .watchForProject(projectId)
+                  .first)
+              .single;
+
+      _phase('M5 Print… from the photo screen');
+      _go(container, Routes.photo(projectId, photo.id));
+      await _pumpUntil(tester, find.byType(PhotoScreen));
+      await _menu(tester, 'Print…');
+      await _pumpUntil(tester, find.text('Print setup'));
+      final sizeLine = find.byKey(const ValueKey('print-size-line'));
+      await _pumpUntil(tester, sizeLine);
+      final line = tester.widget<Text>(sizeLine).data!;
+      debugPrint('APP FLOW: $line');
+      // True size on Letter: the photo's long side is the canvas's 20 in,
+      // across several pages plus the overview.
+      expect(line, startsWith('Prints 20 × '));
+      final tiles = int.parse(RegExp(r'(\d+) pages').firstMatch(line)![1]!);
+      expect(tiles, greaterThan(1));
+      expect(line, endsWith('plus the overview'));
+
+      _phase('M5 Save PDF…');
+      await _tap(tester, find.byKey(const ValueKey('print-save-pdf')));
+      final file = File(pdfPath);
+      await _waitFor(() async => file.existsSync(), timeout: _long);
+      await _pumpUntil(tester, find.text('Preparing pages…'), gone: true);
+      final name =
+          (await container
+                  .read(projectRepositoryProvider)
+                  .watch(projectId)
+                  .first)!
+              .name;
+      expect(suggested, ['$name print.pdf']);
+      final pdf = latin1.decode(file.readAsBytesSync());
+      expect(pdf, startsWith('%PDF-'));
+      int count(String pattern) => RegExp(pattern).allMatches(pdf).length;
+      // Letter, portrait or landscape: one page per tile and the overview,
+      // the picture embedded once.
+      expect(
+        count(r'/MediaBox\s*\[\s*0\s+0\s+(612\s+792|792\s+612)\s*\]'),
+        tiles + 1,
+      );
+      expect(count(r'/Subtype\s*/Image'), 1);
+      _phase('M5 done');
+    },
+    skip: !Platform.isMacOS,
+  );
 }
 
-/// Opens [location] in [device]'s app, as a tap would.
-void _go(_Device device, String location) =>
-    device.container.read(routerProvider).go(location);
+/// Opens [location] in [device]'s app (a `_Device` or a
+/// [ProviderContainer]), as a tap would.
+void _go(Object device, String location) => switch (device) {
+  final _Device d => d.container,
+  final ProviderContainer c => c,
+  _ => throw ArgumentError(device),
+}.read(routerProvider).go(location);
+
+/// Long enough for a full-size render and PDF build on a slow machine.
+const _long = Duration(seconds: 120);
 
 /// What one share sheet was handed; [bytes] read at once, as the other app
 /// would.

@@ -310,11 +310,12 @@ Web is still "app only": it is served as static files with no backend. Hosting c
 ### 8.5 Printing (M5)
 
 - **macOS only** in M5 (m5-design); the web gets it with M10; Android and iOS possibly later, low priority.
-- Output is a PDF built with the `pdf` package and sent via `printing` (or saved/shared for a print shop).
-- Modes: **true size** (matches the project's physical size), **custom size**, or **fit to page**.
-- **Tiling** when the print is larger than the paper: choose paper size (Letter, Legal, Tabloid, A4, A3, …), margins, and overlap; each page gets row/column labels, alignment/crop marks, and an overview page showing the layout.
-- A **scale-check ruler** is printed on each page so users can confirm the printer didn't apply "fit to page" scaling; the UI reminds users to print at 100%.
-- Viewing aids (grid, grayscale) can be included via the Include checklist; the grid can be specified in physical units (e.g. 2-inch squares) to match the canvas.
+- **Print setup** is its own screen, opened with Print… (⌘P) from a photo: options on the left, every page previewed on the right as it will print.
+- Output is a PDF built with the `pdf` package: **Print…** hands it to the Mac's print dialog (`printing`); **Save PDF…** saves it for a print shop. The picture is the full-size render, embedded once.
+- Modes: **true size** (the project's physical size; a photo within 0.2% of the canvas's shape prints at exactly that size), **custom size**, or **fit to page**. **Leave out edges** (true and custom size): an amount for each side that isn't printed, keeping the rest in place.
+- **Tiling** when the print is larger than the paper: paper size (Letter, Legal, Tabloid, A4, A3, shown in inches), orientation, margins and overlap, remembered on the Mac. Each page gets a label (A1, B2, …), ticks where its neighbours' pictures begin and arrows naming them; an optional overview page shows the layout and how to assemble it.
+- A **scale-check ruler** (2 in / 5 cm) is printed on each page whose margin has room for it, and on the overview; the screen reminds users to print at 100%.
+- Viewing aids that are on (grid, Gray, Values, Colors, Compare) can be included via the Include checklist, as for Export; a spacing grid in physical units matches the canvas.
 
 ---
 
@@ -390,7 +391,8 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 - True-size, custom-size, and fit-to-page modes.
 - Tiling across paper sizes with overlap, labels, alignment marks, an optional overview page, scale-check ruler.
 - PDF export for print shops; the Mac's print dialog.
-- Detailed design: [m5-design.md](milestones/m5-design.md).
+- Leave out edges per side (added 2026-12-15).
+- Detailed design: [m5-design.md](milestones/m5-design.md). Built 2026-12-15.
 
 ### M6 — Share to Instagram
 

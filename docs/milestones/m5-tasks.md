@@ -34,10 +34,11 @@ Nothing to set up. For T4 and T5: a printer the Mac can print to, Letter or A4 p
   - *Result:* `printing` 5.15.1 and `com.apple.security.print` (Debug and Release). `MacPrintService.printPdf` opens the Mac's print dialog with the paper in points, no margins, no re-layout; `canPrint` is gone. Cancel next to "Preparing pages…" drops the run. Separate messages when the print dialog or the file write fails. 4 new tests; 943 pass. Checked on the Mac by Brian.
   - Depends on: T3
 
-- [ ] **T5 — M5 flow and wrap-up**
+- [x] **T5 — M5 flow and wrap-up**
   - M5 flow in `app_flow_test.dart` on macOS (§7); docs updated with what was built (HLD §8.5, §11).
   - *Done when:* all flows pass on the emulator and on macOS; Brian prints a tiled true-size print, tapes it and measures it (exit criteria).
   - Depends on: T4
+  - *Result:* The M5 flow (macOS; skipped on Android) makes a 20 × 16 in project, adds a photo cropped by Find canvas, opens Print… from the photo menu, checks true size ("Prints 20 × 16 in · 6 pages, 2 × 3, plus the overview": the crop snaps to the canvas), and saves the PDF through the real render and build; the file has 7 Letter pages and one embedded picture. All flows pass on macOS (5) and on the emulator (4, M5 skipped); 943 unit tests pass. Docs: HLD §8.5 (printing as built), §11 M5 built; m5-design status and §7. Exit check passed 2026-12-15: Brian printed a true-size photo across several pages on the Mac, taped them and measured, and saved the PDF.
 
 ## Notes and later ideas
 
