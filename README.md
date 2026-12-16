@@ -1,4 +1,4 @@
-# Filbert Paint Studio
+# Filbert Studio
 
 ---
 
@@ -6,7 +6,7 @@
 
 ---
 
-The Filbert Paint Studio (Filbert for short) assists with your painting or drawing projects throughout the process, including planning, implementation, and completion phases. It also tracks and organizes your projects for future reference.
+The Filbert Studio (Filbert for short) assists with your painting or drawing projects throughout the process, including planning, implementation, and completion phases. It also tracks and organizes your projects for future reference.
 
 Filbert principles:
 - Make common things easy to do: The focus is not on providing a million features for every use case, but instead identifying what features are most useful and making them very simple.
