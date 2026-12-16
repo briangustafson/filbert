@@ -9,6 +9,8 @@ import '../../../app/shortcuts.dart';
 import '../../../core/imaging/render_geometry.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../projects/domain/project.dart';
+import '../../share/domain/share_selection.dart';
+import '../../share/ui/select_mode.dart';
 import '../data/image_providers.dart';
 import '../data/image_repository.dart';
 import '../data/photo_imports.dart';
@@ -24,6 +26,9 @@ import 'photo_date.dart';
 ///
 /// [referenceSlot] marks the empty reference slot, where a drop sets the
 /// reference (m3-design §3.4).
+///
+/// In select mode (m6-design §3.2) a tap ticks a photo instead of opening
+/// it, each photo shows its tick, and deleting by key or swipe is off.
 List<Widget> projectPhotoSlivers(
   BuildContext context,
   WidgetRef ref,
@@ -44,6 +49,8 @@ List<Widget> projectPhotoSlivers(
     for (final i in all)
       if (i.id != reference?.id) i,
   ];
+  final selection = ref.watch(shareSelectModeProvider(project.id));
+  final selectMode = ref.read(shareSelectModeProvider(project.id).notifier);
   final textTheme = Theme.of(context).textTheme;
   final asList =
       ref.watch(appSettingsProvider.select((s) => s.value?.photosAsList)) ??
@@ -67,7 +74,13 @@ List<Widget> projectPhotoSlivers(
               )
             : _DeleteKey(
                 image: reference,
-                child: _ReferenceTile(project: project, image: reference),
+                enabled: selection == null,
+                child: _ReferenceTile(
+                  project: project,
+                  image: reference,
+                  selection: selection,
+                  onTick: () => selectMode.toggle(reference.id),
+                ),
               ),
       ),
     ),
@@ -116,7 +129,11 @@ List<Widget> projectPhotoSlivers(
       SliverPadding(
         // Bottom padding keeps the last row clear of the FAB.
         padding: const EdgeInsets.only(bottom: 96),
-        sliver: _PhotoList(images: grid),
+        sliver: _PhotoList(
+          images: grid,
+          selection: selection,
+          onTick: selectMode.toggle,
+        ),
       )
     else
       SliverPadding(
@@ -133,7 +150,12 @@ List<Widget> projectPhotoSlivers(
           itemBuilder: (context, i) => _DeleteKey(
             key: ValueKey(grid[i].id),
             image: grid[i],
-            child: _PhotoTile(image: grid[i]),
+            enabled: selection == null,
+            child: _PhotoTile(
+              image: grid[i],
+              selection: selection,
+              onTick: () => selectMode.toggle(grid[i].id),
+            ),
           ),
         ),
       ),
@@ -141,15 +163,23 @@ List<Widget> projectPhotoSlivers(
 }
 
 /// Delete (or Backspace) deletes the photo while its tile has keyboard
-/// focus, after asking (m3-design §3.3).
+/// focus, after asking (m3-design §3.3); not while [enabled] is false
+/// (select mode).
 class _DeleteKey extends ConsumerWidget {
-  const _DeleteKey({super.key, required this.image, required this.child});
+  const _DeleteKey({
+    super.key,
+    required this.image,
+    this.enabled = true,
+    required this.child,
+  });
 
   final ProjectImage image;
+  final bool enabled;
   final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!enabled) return child;
     void delete() => confirmAndDeletePhoto(
       context,
       ref.read(imageRepositoryProvider),
@@ -199,10 +229,19 @@ class _EmptyReference extends StatelessWidget {
 }
 
 class _ReferenceTile extends ConsumerWidget {
-  const _ReferenceTile({required this.project, required this.image});
+  const _ReferenceTile({
+    required this.project,
+    required this.image,
+    required this.selection,
+    required this.onTick,
+  });
 
   final Project project;
   final ProjectImage image;
+
+  /// Non-null in select mode.
+  final ShareSelection? selection;
+  final VoidCallback onTick;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -226,46 +265,51 @@ class _ReferenceTile extends ConsumerWidget {
               fit: StackFit.expand,
               children: [
                 InkWell(
-                  onTap: () => context.go(Routes.photo(project.id, image.id)),
+                  onTap: selection != null
+                      ? onTick
+                      : () => context.go(Routes.photo(project.id, image.id)),
                   child: Semantics(
                     label: 'Reference photo',
                     image: true,
+                    selected: selection?.numberOf(image.id) != null,
                     child: ImageThumbnail(image: image),
                   ),
                 ),
-                PositionedDirectional(
-                  top: 4,
-                  end: 4,
-                  child: PopupMenuButton<_ReferenceAction>(
-                    tooltip: 'Reference options',
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.surface
-                          .withValues(alpha: 0.8),
+                ..._tickLayers(selection, image.id),
+                if (selection == null)
+                  PositionedDirectional(
+                    top: 4,
+                    end: 4,
+                    child: PopupMenuButton<_ReferenceAction>(
+                      tooltip: 'Reference options',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.surface
+                            .withValues(alpha: 0.8),
+                      ),
+                      onSelected: (action) => switch (action) {
+                        _ReferenceAction.replace => addPhotos(
+                          context,
+                          ref,
+                          project.id,
+                          asReference: true,
+                        ),
+                        _ReferenceAction.remove =>
+                          ref
+                              .read(imageRepositoryProvider)
+                              .setAsReference(project.id, null),
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: _ReferenceAction.replace,
+                          child: Text('Replace'),
+                        ),
+                        PopupMenuItem(
+                          value: _ReferenceAction.remove,
+                          child: Text('Remove'),
+                        ),
+                      ],
                     ),
-                    onSelected: (action) => switch (action) {
-                      _ReferenceAction.replace => addPhotos(
-                        context,
-                        ref,
-                        project.id,
-                        asReference: true,
-                      ),
-                      _ReferenceAction.remove =>
-                        ref
-                            .read(imageRepositoryProvider)
-                            .setAsReference(project.id, null),
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: _ReferenceAction.replace,
-                        child: Text('Replace'),
-                      ),
-                      PopupMenuItem(
-                        value: _ReferenceAction.remove,
-                        child: Text('Remove'),
-                      ),
-                    ],
                   ),
-                ),
               ],
             ),
           ),
@@ -277,10 +321,35 @@ class _ReferenceTile extends ConsumerWidget {
 
 enum _ReferenceAction { replace, remove }
 
+/// In select mode, a ticked photo's tint and the tick circle in its top
+/// corner (m6-design §3.2); nothing otherwise.
+List<Widget> _tickLayers(ShareSelection? selection, String imageId) {
+  if (selection == null) return const [];
+  final number = selection.numberOf(imageId);
+  return [
+    if (number != null) const ShareTint(),
+    PositionedDirectional(
+      top: 6,
+      start: 6,
+      child: IgnorePointer(
+        child: ShareTick(key: ValueKey('share-tick-$imageId'), number: number),
+      ),
+    ),
+  ];
+}
+
 class _PhotoTile extends StatelessWidget {
-  const _PhotoTile({required this.image});
+  const _PhotoTile({
+    required this.image,
+    required this.selection,
+    required this.onTick,
+  });
 
   final ProjectImage image;
+
+  /// Non-null in select mode.
+  final ShareSelection? selection;
+  final VoidCallback onTick;
 
   @override
   Widget build(BuildContext context) {
@@ -288,17 +357,20 @@ class _PhotoTile extends StatelessWidget {
       label: 'Photo',
       image: true,
       button: true,
+      selected: selection?.numberOf(image.id) != null,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(4),
         child: Stack(
           fit: StackFit.expand,
           children: [
             ImageThumbnail(image: image),
+            ..._tickLayers(selection, image.id),
             Material(
               type: MaterialType.transparency,
               child: InkWell(
-                onTap: () =>
-                    context.go(Routes.photo(image.projectId, image.id)),
+                onTap: selection != null
+                    ? onTick
+                    : () => context.go(Routes.photo(image.projectId, image.id)),
               ),
             ),
           ],
@@ -310,11 +382,19 @@ class _PhotoTile extends StatelessWidget {
 
 /// The photos as a list, most recently taken first (by capture time, or
 /// when added if it has none), each with its date. Swiping a row left
-/// deletes the photo after asking (m1-design §3.3).
+/// deletes the photo after asking (m1-design §3.3), except in select mode.
 class _PhotoList extends ConsumerStatefulWidget {
-  const _PhotoList({required this.images});
+  const _PhotoList({
+    required this.images,
+    required this.selection,
+    required this.onTick,
+  });
 
   final List<ProjectImage> images;
+
+  /// Non-null in select mode.
+  final ShareSelection? selection;
+  final ValueChanged<String> onTick;
 
   @override
   ConsumerState<_PhotoList> createState() => _PhotoListState();
@@ -351,7 +431,9 @@ class _PhotoListState extends ConsumerState<_PhotoList> {
         final image = rows[i];
         return Dismissible(
           key: ValueKey('photo-row-${image.id}'),
-          direction: DismissDirection.endToStart,
+          direction: widget.selection == null
+              ? DismissDirection.endToStart
+              : DismissDirection.none,
           background: ColoredBox(
             color: colors.error,
             child: Align(
@@ -369,7 +451,12 @@ class _PhotoListState extends ConsumerState<_PhotoList> {
           },
           child: _DeleteKey(
             image: image,
-            child: _PhotoRow(image: image),
+            enabled: widget.selection == null,
+            child: _PhotoRow(
+              image: image,
+              selection: widget.selection,
+              onTick: () => widget.onTick(image.id),
+            ),
           ),
         );
       },
@@ -378,9 +465,17 @@ class _PhotoListState extends ConsumerState<_PhotoList> {
 }
 
 class _PhotoRow extends StatelessWidget {
-  const _PhotoRow({required this.image});
+  const _PhotoRow({
+    required this.image,
+    required this.selection,
+    required this.onTick,
+  });
 
   final ProjectImage image;
+
+  /// Non-null in select mode: the tick sits at the row's start.
+  final ShareSelection? selection;
+  final VoidCallback onTick;
 
   @override
   Widget build(BuildContext context) {
@@ -390,16 +485,27 @@ class _PhotoRow extends StatelessWidget {
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
     final label = image.capturedAt == null ? 'Added $when' : when;
+    final selection = this.selection;
     return Semantics(
       label: 'Photo, $label',
       button: true,
+      selected: selection?.numberOf(image.id) != null,
       excludeSemantics: true,
       child: InkWell(
-        onTap: () => context.go(Routes.photo(image.projectId, image.id)),
+        onTap: selection != null
+            ? onTick
+            : () => context.go(Routes.photo(image.projectId, image.id)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(
             children: [
+              if (selection != null) ...[
+                ShareTick(
+                  key: ValueKey('share-tick-${image.id}'),
+                  number: selection.numberOf(image.id),
+                ),
+                const SizedBox(width: 16),
+              ],
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: SizedBox.square(

@@ -44,7 +44,7 @@ This document captures the architecture, technology choices, integration approac
 | Live viewing aids | GPU: Flutter color filters / fragment shaders |
 | Export rendering | `image` package + OpenCV, full resolution, to temp JPEG/PNG/PDF |
 | Ask AI | **Hand-off** via share sheet (+ clipboard/URL fallback), behind an `AiProvider` interface for a future API-key mode |
-| Instagram | Share intent / share sheet on mobile; export + open instagram.com on desktop/web |
+| Share photos | Several photos at once: share sheet on mobile; save to a folder on macOS (m6-design) |
 | Print | `printing` + `pdf` packages: true-size PDF with tiling, overlap, alignment marks, scale-check ruler |
 | CI | GitHub Actions: analyze, unit, widget, and golden tests |
 
@@ -179,7 +179,7 @@ Anything leaving the app (share, print, AI, save to gallery, "Save as new image"
 original blob + edits + selected viewing aids ──▶ full-res render ──▶ temp JPEG/PNG (or PDF) ──▶ destination
 ```
 
-- Each destination screen shows an **Include** checklist (grid, grayscale, limited colors) preset with sensible defaults: Instagram = clean color; Print = what's on screen, like Export (m5-design §3.4); AI = no aids (m4-design).
+- Each destination screen shows an **Include** checklist (grid, grayscale, limited colors) preset with sensible defaults: Print = what's on screen, like Export (m5-design §3.4); AI = no aids (m4-design). Share photos has no checklist: no aids (m6-design).
 - Renders are cached locally per (image, edits, aids) key, so repeated exports are instant. Renders are **never synced**; each device renders for itself, which keeps Drive usage small.
 - **Save as new image** persists a render as a new `derived` image record with its own blob, which then syncs like any photo.
 
@@ -300,12 +300,15 @@ Web is still "app only": it is served as static files with no backend. Hosting c
 
 **Future API-key mode**: `AiProvider` is an interface with a `HandoffAiProvider` implementation now. A later `ApiKeyAiProvider` (user-supplied Claude/OpenAI key stored in secure storage, called directly from the device — still no Filbert server) would return responses in-app and save them to the notebook. The prompt-building and image-selection code is shared by both.
 
-### 8.4 Instagram (M6)
+### 8.4 Share photos (M6)
 
-- **Android**: share intent targeted at the Instagram app (single image or multiple images for a carousel). The exact intent forms for feed vs. stories, and multi-image behavior, are verified in M6.
-- **iOS**: share sheet (Instagram's share extension).
-- **macOS / web**: no Instagram app; export the rendered images (and copy a caption) and open instagram.com, which supports posting from the browser.
-- The share screen lets the user choose the final photo plus optionally the reference and any progress photos, in order. An optional "reference vs. final" side-by-side composite is a nice-to-have for M6.
+Changed 2026-12-16 from an Instagram-only share to a general one (m6-design §2).
+
+- The user ticks several of a project's photos on the project screen, in the order they'll be sent. Each goes as its edited view at full resolution, with no viewing aids and no text.
+- **Android / iOS**: the system share sheet, so any app can take them: Instagram (Feed, Story, Messages; several photos make a carousel), Facebook, email…
+- **macOS**: **Save photos to folder…**, named in order, for posting on instagram.com or facebook.com or attaching to email.
+- **Web** (M10): to decide then.
+- Detailed design: [m6-design.md](milestones/m6-design.md).
 
 ### 8.5 Printing (M5)
 
@@ -394,11 +397,11 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 - Leave out edges per side (added 2026-12-15).
 - Detailed design: [m5-design.md](milestones/m5-design.md). Built 2026-12-15.
 
-### M6 — Share to Instagram
+### M6 — Share photos
 
-- Choose final / reference / progress photos and order; carousel where supported.
-- Android intent and iOS-ready share path; desktop export + open instagram.com.
-- Optional side-by-side reference/final composite.
+- Pick several of a project's photos, in order, and send them out together (changed 2026-12-16 from "Share to Instagram").
+- Android: the share sheet (Instagram, Facebook, email…); macOS: save them to a folder. iOS with M9, web with M10.
+- Detailed design: [m6-design.md](milestones/m6-design.md).
 
 ### M7 — Notebook
 
@@ -436,7 +439,7 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 | ~~Physical Drive layout; eager vs. lazy original downloads~~ Flat files; eager downloads (m3-design §2) | — |
 | ~~Google OAuth scope classification and verification requirements~~ `drive.appdata` non-sensitive; Photos needs the verification review (m3-design §6.7) | — |
 | macOS distribution: Mac App Store vs. notarized DMG (M3 builds a sandboxed app, keeping both open) | First public release |
-| Exact Instagram intent behavior (feed vs. stories, multi-image) | M6 |
+| ~~Exact Instagram intent behavior (feed vs. stories, multi-image)~~ The share sheet leaves it to Instagram (m6-design §2) | — |
 | Web hosting and OAuth origin | M10 |
 | Future: bring-your-own-API-key AI mode | After M4 |
 | Future (from M4, m4-design §9): paste the AI's answer into the project; viewing aids on sent photos; remember the include choices; several progress photos in one ask | Unscheduled |

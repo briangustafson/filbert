@@ -31,6 +31,20 @@ class MainFlutterWindow: NSWindow {
       result(MainFlutterWindow.copy(paths: paths))
     }
 
+    let finder = FlutterMethodChannel(
+      name: "filbert/finder",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    finder.setMethodCallHandler { call, result in
+      guard call.method == "reveal",
+        let paths = call.arguments as? [String]
+      else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      MainFlutterWindow.reveal(paths: paths)
+      result(nil)
+    }
+
     super.awakeFromNib()
   }
 
@@ -40,5 +54,12 @@ class MainFlutterWindow: NSWindow {
     let board = NSPasteboard.general
     board.clearContents()
     return board.writeObjects(paths.map { URL(fileURLWithPath: $0) as NSURL })
+  }
+
+  /// Save photos to folder (m6-design §4.2): a Finder window on the folder
+  /// with the saved photos selected.
+  static func reveal(paths: [String]) {
+    NSWorkspace.shared.activateFileViewerSelecting(
+      paths.map { URL(fileURLWithPath: $0) })
   }
 }
