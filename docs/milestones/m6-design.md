@@ -51,7 +51,7 @@ M6 lets the painter pick several of a project's photos, in order, and send them 
 | Which photos can be picked | All of the project's photos, the reference included. No limit in Filbert (Instagram takes up to 20). |
 | Mac file names | `<project name> 1.jpg`, `<project name> 2.jpg`… in the picked order; a name already in the folder gets ` (2)`, ` (3)`… so nothing is overwritten (§4.2). |
 | Mac folder | Chosen in the system folder dialog, opening in the folder of the last export or save (`app_meta.export_folder`, shared with Export), else Pictures; the chosen folder becomes the new default. |
-| Progress | "Preparing photos… 2 of 5" with **Cancel** while the photos render, as Print does (m5-design §3.7). |
+| Progress | "Preparing photos… 2 of 5" and a bar under the app bar while the photos render; ✕, the action and ticking wait until it's done. **No Cancel** (Brian, 2026-12-16): a plain photo renders in about 0.5 s on a Pixel 11 (m2-design §5.4), so even 10 photos take a few seconds. |
 
 ### Deviations from the high-level design
 
@@ -83,7 +83,7 @@ M6 lets the painter pick several of a project's photos, in order, and send them 
 
 ### 4.1 Share photos… (Android)
 
-1. Render the ticked photos in order (§4.3), with progress and Cancel.
+1. Render the ticked photos in order (§4.3), with progress.
 2. Open the share sheet with the files, `image/jpeg`, and no text or subject.
 3. Whatever the user does in the sheet (share or dismiss), select mode ends once the sheet closes. `share_plus` reports a dismissal, but there is nothing to tell the user either way.
 
@@ -92,7 +92,7 @@ The files are named as on the Mac (§4.2), in a fresh folder under the exports c
 ### 4.2 Save photos to folder… (Mac)
 
 1. Ask for the folder first (§2), so a cancelled dialog costs no rendering.
-2. Render the ticked photos in order (§4.3), with progress and Cancel.
+2. Render the ticked photos in order (§4.3), with progress.
 3. Write each into the folder as `<project name> N.jpg`; if that name exists, `<project name> N (2).jpg`, then `(3)`… The project name is cleaned as Export cleans it (`galleryFileName`'s rules: characters not allowed in file names dropped, shortened, "Filbert" if empty), shared through one helper.
 4. Remember the folder; end select mode; open a Finder window on the folder with the saved photos selected (added 2026-12-16 at Brian's request), so the new ones stand out in a busy folder. No message: Finder shows the result, and if it won't open the photos are saved anyway.
 
@@ -127,10 +127,11 @@ lib/features/share/
 
 - `PhotoSharer` (interface, provider-overridable):
   - `Future<String?> chooseFolder()` — the Mac's folder dialog, with New Folder; null if cancelled.
-  - `Future<void> share(List<File> files)` — the share sheet.
+  - `Future<void> share(List<File> files, String projectName)` — copies the files into a new `share-<time>` folder in the exports cache, named as in §4.2, then opens the share sheet.
   - `Future<List<String>> saveToFolder(List<File> files, String folder, String projectName)` — writes with the names of §4.2; returns the paths.
   - `Future<void> revealInFinder(List<String> paths)` — the Mac runner's `filbert/finder` channel (`NSWorkspace.activateFileViewerSelecting`).
-- `SystemPhotoSharer`: `share_plus`, `file_selector`'s `getDirectoryPath`, and the settings store's export folder.
+- `SystemPhotoSharer`: `share_plus`, `file_selector`'s `getDirectoryPath`, the settings store's export folder, and the exports cache (cleared at launch).
+- `PhotoSendProgress` (per project, while the screen watches it): `{done, total}` while preparing, else null.
 - `galleryFileName`'s name cleaning moves into a shared helper used by both Export and M6.
 - No schema change; no new `app_meta` key.
 
@@ -139,7 +140,7 @@ lib/features/share/
 ## 6. Testing
 
 - **Unit:** `ShareSelection` (tick order, untick renumbering, clear, ticks of deleted photos dropped); file names (order, cleaning, the ` (2)` rule against existing files in a temp folder).
-- **Widget** (fakes for `PhotoSharer` and `RenderService`): the menu item per platform and its absence without photos; entering and leaving select mode (✕, Escape, after success); numbering on tiles and list rows; taps tick instead of opening; swipe-delete and the Delete key off while selecting; progress and Cancel; a cancelled folder dialog renders nothing; each failure message.
+- **Widget** (fakes for `PhotoSharer` and `RenderService`): the menu item per platform and its absence without photos; entering and leaving select mode (✕, Escape, after success); numbering on tiles and list rows; taps tick instead of opening; swipe-delete and the Delete key off while selecting; the progress line, and ✕, the action and ticks waiting while it shows; a cancelled folder dialog renders nothing; each failure message.
 - **Integration** (`app_flow_test.dart`):
   - Android: pick three photos in a set order and share; the fake sharer receives three JPEGs in that order with full-resolution sizes (the real share sheet can't be driven in a test).
   - macOS: pick three photos and save to a temp folder (the folder dialog faked); the folder has `<name> 1.jpg`…`3.jpg` with each photo's cropped size.
@@ -167,3 +168,4 @@ None new: `share_plus`, `file_selector` and `path_provider` are already used.
 - A reference-vs-final side-by-side image (HLD's optional M6 item), once M7 can mark the final photo.
 - Long-press on a photo to start select mode on Android.
 - Viewing aids on shared photos (as Export offers for one photo).
+- Cancel while preparing, if large shares turn out slow on mid-range phones.
