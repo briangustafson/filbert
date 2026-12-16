@@ -68,7 +68,7 @@ class SettingsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     showAboutDialog(
       context: context,
-      applicationName: 'Filbert Paint Studio',
+      applicationName: 'Filbert Studio',
       applicationVersion: version,
     );
   }

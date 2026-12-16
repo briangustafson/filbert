@@ -1,4 +1,4 @@
-# Filbert Paint Studio ("Filbert")
+# Filbert Studio ("Filbert")
 
 Flutter app for oil painters. Android first, then macOS, iOS, web. App only — no Filbert backend.
 
