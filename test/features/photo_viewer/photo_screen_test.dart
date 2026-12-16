@@ -4,6 +4,7 @@ import 'package:filbert/features/photo_viewer/photo_page.dart';
 import 'package:filbert/features/photo_viewer/photo_screen.dart';
 import 'package:filbert/features/photos/data/image_renderer.dart';
 import 'package:filbert/features/photos/domain/project_image.dart';
+import 'package:filbert/features/projects/domain/project.dart';
 import 'package:flutter/gestures.dart'
     show kDoubleTapTimeout, kLongPressTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -199,19 +200,44 @@ void main() {
         'Export…',
         'Ask AI…',
         'Set as reference',
+        'Set as final painting',
         'Delete',
       ]);
     });
 
-    testWidgets('the reference: Delete only', (tester) async {
+    testWidgets('the reference: no Set as reference', (tester) async {
       await images.setAsReference(projectId, a.id);
       await open(tester, a.id);
       expect(await menuItems(tester), [
         'Crop/rotate',
         'Export…',
         'Ask AI…',
+        'Set as final painting',
         'Delete',
       ]);
+    });
+
+    testWidgets('Set as final painting, then Clear on the same photo', (
+      tester,
+    ) async {
+      await open(tester, b.id);
+      await menuItems(tester);
+      await choose(tester, 'Set as final painting');
+      expect(images.calls, ['setAsFinal $projectId ${b.id}']);
+      expect(projects.byId(projectId)!.finalImageId, b.id);
+      expect(
+        projects.byId(projectId)!.status,
+        ProjectStatus.todo,
+        reason: 'the status stays',
+      );
+      expect(shown(tester), b.id);
+
+      final items = await menuItems(tester);
+      expect(items, contains('Clear final painting'));
+      expect(items, isNot(contains('Set as final painting')));
+      await choose(tester, 'Clear final painting');
+      expect(images.calls.last, 'setAsFinal $projectId null');
+      expect(projects.byId(projectId)!.finalImageId, isNull);
     });
 
     testWidgets('Undo, Redo, Revert appear only when they apply', (
@@ -227,6 +253,7 @@ void main() {
         'Export…',
         'Ask AI…',
         'Set as reference',
+        'Set as final painting',
         'Delete',
       ]);
 
@@ -238,6 +265,7 @@ void main() {
         'Export…',
         'Ask AI…',
         'Set as reference',
+        'Set as final painting',
         'Delete',
       ]);
 
@@ -250,6 +278,7 @@ void main() {
         'Export…',
         'Ask AI…',
         'Set as reference',
+        'Set as final painting',
         'Delete',
       ]);
     });
@@ -271,6 +300,7 @@ void main() {
         'Export…',
         'Ask AI…',
         'Set as reference',
+        'Set as final painting',
         'Delete',
       ]);
       await choose(tester, 'Undo');

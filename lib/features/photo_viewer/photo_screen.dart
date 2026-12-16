@@ -197,6 +197,14 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
         .setAsReference(widget.projectId, image.id);
   }
 
+  /// Sets or clears the final painting (m7-design §3.3).
+  Future<void> _setAsFinal(String? imageId) async {
+    _showChrome();
+    await ref
+        .read(imageRepositoryProvider)
+        .setAsFinal(widget.projectId, imageId);
+  }
+
   /// The export sheet (m2-design §3.5). Saving as a new photo shows it;
   /// the other outcomes need nothing more.
   Future<void> _export(ProjectImage image) async {
@@ -392,6 +400,8 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
           );
     final isReference =
         current != null && current.id == project.value?.referenceImageId;
+    final isFinal =
+        current != null && current.id == project.value?.finalImageId;
     final history = current == null
         ? EditHistory.empty
         : ref.watch(editHistoryProvider(current.id)).value ?? EditHistory.empty;
@@ -466,6 +476,7 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
                             canRedo: history.canRedo,
                             canRevert: !current.edits.isNone,
                             isReference: isReference,
+                            isFinal: isFinal,
                             onOpened: _hideTimer?.cancel,
                             onClosed: _showChrome,
                             onUndo: () => ref
@@ -483,6 +494,8 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
                                 : null,
                             onAskAi: () => _askAi(current!),
                             onSetAsReference: () => _setAsReference(current!),
+                            onSetAsFinal: () =>
+                                _setAsFinal(isFinal ? null : current!.id),
                             onDelete: () => _delete(current!),
                           ),
                   ),
@@ -713,6 +726,7 @@ class _PhotoMenu extends StatelessWidget {
     required this.canRedo,
     required this.canRevert,
     required this.isReference,
+    required this.isFinal,
     required this.onOpened,
     required this.onClosed,
     required this.onUndo,
@@ -722,6 +736,7 @@ class _PhotoMenu extends StatelessWidget {
     required this.onPrint,
     required this.onAskAi,
     required this.onSetAsReference,
+    required this.onSetAsFinal,
     required this.onDelete,
   });
 
@@ -730,6 +745,9 @@ class _PhotoMenu extends StatelessWidget {
   final bool canRedo;
   final bool canRevert;
   final bool isReference;
+
+  /// This photo is the final painting: the menu offers to clear it.
+  final bool isFinal;
   final VoidCallback? onOpened;
   final VoidCallback onClosed;
   final VoidCallback onUndo;
@@ -742,6 +760,9 @@ class _PhotoMenu extends StatelessWidget {
   final VoidCallback? onPrint;
   final VoidCallback onAskAi;
   final VoidCallback onSetAsReference;
+
+  /// Sets this photo as the final painting, or clears it if [isFinal].
+  final VoidCallback onSetAsFinal;
   final VoidCallback onDelete;
 
   @override
@@ -770,6 +791,8 @@ class _PhotoMenu extends StatelessWidget {
             onAskAi();
           case _PhotoAction.setAsReference:
             onSetAsReference();
+          case _PhotoAction.setAsFinal:
+            onSetAsFinal();
           case _PhotoAction.delete:
             onDelete();
         }
@@ -797,6 +820,12 @@ class _PhotoMenu extends StatelessWidget {
             value: _PhotoAction.setAsReference,
             child: Text('Set as reference'),
           ),
+        PopupMenuItem(
+          value: _PhotoAction.setAsFinal,
+          child: Text(
+            isFinal ? 'Clear final painting' : 'Set as final painting',
+          ),
+        ),
         const PopupMenuItem(value: _PhotoAction.delete, child: Text('Delete')),
       ],
     );
@@ -812,6 +841,7 @@ enum _PhotoAction {
   print,
   askAi,
   setAsReference,
+  setAsFinal,
   delete,
 }
 
