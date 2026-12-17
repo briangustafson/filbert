@@ -29,6 +29,10 @@ class FakeSettingsStore implements SettingsStore {
   Future<void> setPhotosAsList(bool value) async =>
       _set(_settings.copyWith(photosAsList: value));
 
+  @override
+  Future<void> setProjectFilter(ProjectFilter value) async =>
+      _set(_settings.copyWith(projectFilter: value));
+
   String? folder;
 
   @override

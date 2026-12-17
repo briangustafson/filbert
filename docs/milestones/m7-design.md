@@ -15,7 +15,7 @@ M7 gives each project a status — **To do**, **In progress** or **Completed** �
 
 - A project status, To do / In progress / Completed, set by hand from the project screen (§3.1); an optional pick of the final painting when completing (§3.2).
 - **Set as final painting** / **Clear final painting** on any photo, whatever the project's status (§3.3).
-- The final painting as the project's cover, and a "To do" or "Completed" mark on its card (§3.4).
+- The final painting as the project's cover, and a check on a completed project's card (§3.4).
 - A filter on the Projects page: **All / To do / In progress / Completed** (§3.5).
 - Two new synced project fields, `status` and `finalImageId` (§4).
 
@@ -87,7 +87,7 @@ M7 gives each project a status — **To do**, **In progress** or **Completed** �
 ### 3.4 Project cards
 
 - Cover: the final painting if it's set and live, else the reference, else the latest photo (`coverOf`, m1-design §3.2).
-- A To do card shows a small "To do" mark over the cover's corner, and a completed one a "Completed" mark (a check with the word); in-progress cards are unchanged.
+- A completed card shows a small check over the cover's top-left corner (placeholder included), read as "Completed" by screen readers; To do and In progress cards have no mark (Brian, 2026-12-16).
 
 ### 3.5 Filter on the Projects page
 
@@ -130,7 +130,7 @@ Migration `from4To5` adds the two columns; existing projects are in progress wit
 - `ProjectRepository.setStatus(projectId, status, {String? finalImageId})`: one write; with `finalImageId`, also sets the final painting (§3.2).
 - `ImageRepository.setAsFinal(projectId, String? imageId)`: like `setAsReference` (checks the image belongs to the project; null clears).
 - `coverOf(images, referenceImageId, {finalImageId})` puts the final painting first.
-- `ProjectFilter` enum and a `projectFilterProvider` notifier backed by `app_meta.project_filter`; the Projects list filters the watched projects in memory (the list is small; no new query).
+- `ProjectFilter` enum in `AppSettings` (`projectFilter`, `SettingsStore.setProjectFilter`), stored as its name in `app_meta.project_filter`, like the photos grid/list choice; unknown or missing reads as All. The Projects list filters the watched projects in memory (the list is small; no new query).
 - New UI in `lib/features/projects/ui/`: `status_chip.dart` (§3.1), `final_painting_picker.dart` (§3.2) and the filter switch; the badge in `lib/features/photos/ui/`.
 
 ---
@@ -138,8 +138,8 @@ Migration `from4To5` adds the two columns; existing projects are in progress wit
 ## 6. Testing
 
 - **Unit:** the migration 4 → 5 (drift's generated schema tests); the record codec round trip for version 2 and the 1 → 2 migration; `coverOf` with a final painting (live, deleted, also the reference); `setStatus` and `setAsFinal` (wrong project, clearing, restore after delete); the filter's persistence.
-- **Widget:** the status chip and its menu, the current status checked; the picker's three outcomes; no picker when a final painting is set or there are no photos; the viewer's set/clear items; the badge; the card's mark and cover; the filter's four views and empty messages; the conflict card's Status and Final painting.
-- **Integration (`app_flow_test.dart`, both platforms):** a new project is To do; set it to In progress from the status chip and set a final painting on it; mark another completed, picking its final painting in the dialog; check the cards' covers and marks; switch the filter through all four.
+- **Widget:** the status chip and its menu, the current status checked; the picker's three outcomes; no picker when a final painting is set or there are no photos; the viewer's set/clear items; the badge; the completed card's check and cover; the filter's four views and empty messages; the conflict card's Status and Final painting.
+- **Integration (`app_flow_test.dart`, both platforms):** a new project is To do; set it to In progress from the status chip and set a final painting on it; mark another completed, picking its final painting in the dialog; check the cards' covers and the completed check; switch the filter through all four.
 - **Sync:** a completed project with a final painting syncs to the other device with both fields (engine fake, as M3's tests do); checked between the emulator and the Mac at the exit check.
 
 ---

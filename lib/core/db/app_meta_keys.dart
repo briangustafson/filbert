@@ -10,6 +10,10 @@ abstract final class AppMetaKeys {
 
   /// How a project's photos are shown: `grid` (default) or `list`.
   static const photosView = 'photos_view';
+
+  /// Which projects the Projects page shows: a `ProjectFilter` name
+  /// (m7-design §3.5); missing means all.
+  static const projectFilter = 'project_filter';
   static const lastPurgeAt = 'last_purge_at';
   static const pendingCapture = 'pending_capture';
 
