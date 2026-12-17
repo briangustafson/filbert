@@ -1,10 +1,15 @@
 import 'package:filbert/app/router.dart';
 import 'package:filbert/app/routes.dart';
+import 'package:filbert/core/settings/app_settings.dart';
+import 'package:filbert/features/photos/ui/image_thumbnail.dart';
+import 'package:filbert/features/projects/domain/project.dart';
 import 'package:filbert/features/projects/ui/project_list_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_photos.dart';
 import '../../support/fake_project_repository.dart';
+import '../../support/fake_settings.dart';
 import '../../support/pump_app.dart';
 
 void main() {
@@ -143,5 +148,160 @@ void main() {
 
     expect(find.byType(AlertDialog), findsNothing);
     expect(projects.calls, isEmpty);
+  });
+
+  group('status filter and marks (m7-design §3.4–3.5)', () {
+    late FakeSettingsStore settings;
+
+    setUp(() {
+      settings = FakeSettingsStore();
+      projects
+        ..seed('Sketch', updatedAt: DateTime.utc(2026, 11, 3))
+        ..seed(
+          'Harbor',
+          status: ProjectStatus.inProgress,
+          updatedAt: DateTime.utc(2026, 11, 2),
+        )
+        ..seed(
+          'Pears',
+          status: ProjectStatus.completed,
+          updatedAt: DateTime.utc(2026, 11, 1),
+        );
+    });
+
+    Finder segment(String label) => find.descendant(
+      of: find.byKey(const Key('project-filter')),
+      matching: find.text(label),
+    );
+
+    List<String> shown(WidgetTester tester) => [
+      for (final c in tester.widgetList<ProjectCard>(find.byType(ProjectCard)))
+        c.project.name,
+    ];
+
+    testWidgets('All by default; each status shows only its projects', (
+      tester,
+    ) async {
+      await pumpFilbertApp(tester, projects: projects, settings: settings);
+      expect(shown(tester), ['Sketch', 'Harbor', 'Pears']);
+
+      for (final (label, names) in [
+        ('To do', ['Sketch']),
+        ('In progress', ['Harbor']),
+        ('Completed', ['Pears']),
+        ('All', ['Sketch', 'Harbor', 'Pears']),
+      ]) {
+        await tester.tap(segment(label));
+        await tester.pumpAndSettle();
+        expect(shown(tester), names, reason: label);
+      }
+      expect(settings.settings.projectFilter, ProjectFilter.all);
+    });
+
+    testWidgets('the choice is saved and shown again', (tester) async {
+      await pumpFilbertApp(tester, projects: projects, settings: settings);
+      await tester.tap(segment('Completed'));
+      await tester.pumpAndSettle();
+      expect(settings.settings.projectFilter, ProjectFilter.completed);
+
+      await pumpFilbertApp(
+        tester,
+        projects: projects,
+        settings: FakeSettingsStore(
+          const AppSettings(projectFilter: ProjectFilter.completed),
+        ),
+      );
+      expect(shown(tester), ['Pears']);
+    });
+
+    testWidgets('an empty result says so and keeps New project', (
+      tester,
+    ) async {
+      final only = FakeProjectRepository()..seed('Sketch');
+      await pumpFilbertApp(tester, projects: only, settings: settings);
+
+      for (final (label, message) in [
+        ('In progress', 'No projects in progress.'),
+        ('Completed', 'No completed projects.'),
+      ]) {
+        await tester.tap(segment(label));
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsOneWidget);
+        expect(find.byType(ProjectCard), findsNothing);
+      }
+      expect(
+        find.widgetWithText(FloatingActionButton, 'New project'),
+        findsOneWidget,
+      );
+
+      final done = FakeProjectRepository()
+        ..seed('Pears', status: ProjectStatus.completed);
+      await pumpFilbertApp(
+        tester,
+        projects: done,
+        settings: FakeSettingsStore(
+          const AppSettings(projectFilter: ProjectFilter.todo),
+        ),
+      );
+      expect(find.text('No projects to do.'), findsOneWidget);
+      expect(find.text('No projects yet'), findsNothing);
+    });
+
+    testWidgets('no switch until there is a project', (tester) async {
+      await pumpFilbertApp(
+        tester,
+        projects: FakeProjectRepository(),
+        settings: FakeSettingsStore(
+          const AppSettings(projectFilter: ProjectFilter.completed),
+        ),
+      );
+      expect(find.byKey(const Key('project-filter')), findsNothing);
+      expect(find.text('No projects yet'), findsOneWidget);
+    });
+
+    testWidgets('only completed cards carry the check', (tester) async {
+      await pumpFilbertApp(tester, projects: projects, settings: settings);
+      Finder mark(String name) => find.descendant(
+        of: card(name),
+        matching: find.byKey(const Key('completed-mark')),
+      );
+      expect(mark('Pears'), findsOneWidget);
+      expect(mark('Sketch'), findsNothing);
+      expect(mark('Harbor'), findsNothing);
+      expect(find.bySemanticsLabel('Completed'), findsOneWidget);
+    });
+
+    testWidgets('a completed card shows its final painting', (tester) async {
+      final repo = FakeProjectRepository();
+      final p = repo.seed('Pears');
+      final images = FakeImageRepository(repo);
+      final finalImage = images.seed(p.id);
+      images.seed(p.id); // newer
+      await repo.setStatus(
+        p.id,
+        ProjectStatus.completed,
+        finalImageId: finalImage.id,
+      );
+      await pumpFilbertApp(
+        tester,
+        projects: repo,
+        images: images,
+        settings: settings,
+      );
+      final thumb = tester.widget<ImageThumbnail>(
+        find.descendant(
+          of: card('Pears'),
+          matching: find.byType(ImageThumbnail),
+        ),
+      );
+      expect(thumb.image.id, finalImage.id);
+      expect(
+        find.descendant(
+          of: card('Pears'),
+          matching: find.byKey(const Key('completed-mark')),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/messages.dart';
 import '../../../app/routes.dart';
 import '../../../app/shortcuts.dart';
+import '../../../core/settings/app_settings.dart';
 import '../../photos/data/image_providers.dart';
 import '../../photos/data/photo_imports.dart';
 import '../../photos/data/photo_source.dart';
@@ -28,6 +29,9 @@ class ProjectListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final projects = ref.watch(projectListProvider);
     final covers = ref.watch(projectCoversProvider).value ?? const {};
+    final filter =
+        ref.watch(appSettingsProvider.select((s) => s.value?.projectFilter)) ??
+        ProjectFilter.all;
     // Return opens a focused project: the cards are buttons.
     return PhotoDropTarget(
       hint: (_) => 'Drop to start a project',
@@ -82,11 +86,29 @@ class ProjectListScreen extends ConsumerWidget {
           ),
           body: switch (projects) {
             AsyncData(:final value) when value.isEmpty => const _EmptyState(),
-            AsyncData(:final value) => _ProjectGrid(
-              projects: value,
-              covers: covers,
-              onOpen: (p) => context.go(Routes.project(p.id)),
-              onDelete: (p) => confirmAndDeleteProject(context, ref, p),
+            AsyncData(:final value) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _FilterSwitch(
+                  filter: filter,
+                  onChanged: (f) =>
+                      ref.read(settingsStoreProvider).setProjectFilter(f),
+                ),
+                Expanded(
+                  child: switch ([
+                    for (final p in value)
+                      if (filter.status == null || p.status == filter.status) p,
+                  ]) {
+                    final shown when shown.isEmpty => _NoneShown(filter),
+                    final shown => _ProjectGrid(
+                      projects: shown,
+                      covers: covers,
+                      onOpen: (p) => context.go(Routes.project(p.id)),
+                      onDelete: (p) => confirmAndDeleteProject(context, ref, p),
+                    ),
+                  },
+                ),
+              ],
             ),
             AsyncError() => const Center(
               child: Text("Couldn't load projects."),
@@ -161,6 +183,61 @@ class _EmptyState extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// All · To do · In progress · Completed (m7-design §3.5).
+class _FilterSwitch extends StatelessWidget {
+  const _FilterSwitch({required this.filter, required this.onChanged});
+
+  final ProjectFilter filter;
+  final ValueChanged<ProjectFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: SegmentedButton<ProjectFilter>(
+        key: const Key('project-filter'),
+        showSelectedIcon: false,
+        segments: [
+          for (final f in ProjectFilter.values)
+            ButtonSegment(value: f, label: Text(f.label, softWrap: false)),
+        ],
+        selected: {filter},
+        onSelectionChanged: (s) => onChanged(s.single),
+      ),
+    );
+  }
+}
+
+/// The chosen filter matches no project.
+class _NoneShown extends StatelessWidget {
+  const _NoneShown(this.filter);
+
+  final ProjectFilter filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          switch (filter.status) {
+            ProjectStatus.todo => 'No projects to do.',
+            ProjectStatus.inProgress => 'No projects in progress.',
+            ProjectStatus.completed => 'No completed projects.',
+            null => 'No projects yet',
+          },
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          textAlign: TextAlign.center,
         ),
       ),
     );
@@ -261,8 +338,11 @@ class _ProjectCardState extends State<ProjectCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: widget.cover == null
-                  ? ColoredBox(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (widget.cover == null)
+                    ColoredBox(
                       color: theme.colorScheme.surfaceContainerHighest,
                       child: Icon(
                         Icons.image_outlined,
@@ -270,7 +350,12 @@ class _ProjectCardState extends State<ProjectCard> {
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     )
-                  : ImageThumbnail(image: widget.cover!),
+                  else
+                    ImageThumbnail(image: widget.cover!),
+                  if (project.status == ProjectStatus.completed)
+                    const Positioned(top: 6, left: 6, child: _CompletedMark()),
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
@@ -294,6 +379,33 @@ class _ProjectCardState extends State<ProjectCard> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A check over a completed project's cover (m7-design §3.4).
+class _CompletedMark extends StatelessWidget {
+  const _CompletedMark();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      key: const Key('completed-mark'),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.onPrimary, width: 1.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Icon(
+          Icons.check,
+          size: 16,
+          color: scheme.onPrimary,
+          semanticLabel: 'Completed',
         ),
       ),
     );

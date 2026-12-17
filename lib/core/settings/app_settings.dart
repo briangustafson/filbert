@@ -22,12 +22,32 @@ enum UnitsSetting {
       values.firstWhere((u) => u.code == code, orElse: () => automatic);
 }
 
+/// Which projects the Projects page shows (m7-design §3.5).
+enum ProjectFilter {
+  all('All', null),
+  todo('To do', ProjectStatus.todo),
+  inProgress('In progress', ProjectStatus.inProgress),
+  completed('Completed', ProjectStatus.completed);
+
+  const ProjectFilter(this.label, this.status);
+
+  final String label;
+
+  /// The status shown; null shows every project.
+  final ProjectStatus? status;
+
+  /// Unknown or missing values read as [all].
+  static ProjectFilter fromName(String? name) =>
+      values.firstWhere((f) => f.name == name, orElse: () => all);
+}
+
 /// App-wide settings (m1-design §3.9). Local to this device.
 class AppSettings {
   const AppSettings({
     this.autoCropOnAdd = true,
     this.units = UnitsSetting.automatic,
     this.photosAsList = false,
+    this.projectFilter = ProjectFilter.all,
   });
 
   /// Open the auto-crop review for photos added to a project's grid.
@@ -39,14 +59,19 @@ class AppSettings {
   /// (m1-design §3.3).
   final bool photosAsList;
 
+  /// Which projects the Projects page shows (m7-design §3.5).
+  final ProjectFilter projectFilter;
+
   AppSettings copyWith({
     bool? autoCropOnAdd,
     UnitsSetting? units,
     bool? photosAsList,
+    ProjectFilter? projectFilter,
   }) => AppSettings(
     autoCropOnAdd: autoCropOnAdd ?? this.autoCropOnAdd,
     units: units ?? this.units,
     photosAsList: photosAsList ?? this.photosAsList,
+    projectFilter: projectFilter ?? this.projectFilter,
   );
 
   @override
@@ -54,13 +79,16 @@ class AppSettings {
       other is AppSettings &&
       other.autoCropOnAdd == autoCropOnAdd &&
       other.units == units &&
-      other.photosAsList == photosAsList;
+      other.photosAsList == photosAsList &&
+      other.projectFilter == projectFilter;
 
   @override
-  int get hashCode => Object.hash(autoCropOnAdd, units, photosAsList);
+  int get hashCode =>
+      Object.hash(autoCropOnAdd, units, photosAsList, projectFilter);
 
   @override
-  String toString() => 'AppSettings($autoCropOnAdd, $units, $photosAsList)';
+  String toString() =>
+      'AppSettings($autoCropOnAdd, $units, $photosAsList, $projectFilter)';
 }
 
 /// Reads and writes [AppSettings]. Local-only (`app_meta`).
@@ -73,6 +101,8 @@ abstract interface class SettingsStore {
   Future<void> setUnits(UnitsSetting value);
 
   Future<void> setPhotosAsList(bool value);
+
+  Future<void> setProjectFilter(ProjectFilter value);
 
   /// The folder the Mac's save dialog last saved an export to (m3-design
   /// §3.5); null before the first.
@@ -99,6 +129,7 @@ class DriftSettingsStore implements SettingsStore {
               AppMetaKeys.autoCropOnAdd,
               AppMetaKeys.units,
               AppMetaKeys.photosView,
+              AppMetaKeys.projectFilter,
             ]),
           ))
           .watch()
@@ -108,6 +139,9 @@ class DriftSettingsStore implements SettingsStore {
               autoCropOnAdd: values[AppMetaKeys.autoCropOnAdd] != 'false',
               units: UnitsSetting.fromCode(values[AppMetaKeys.units]),
               photosAsList: values[AppMetaKeys.photosView] == 'list',
+              projectFilter: ProjectFilter.fromName(
+                values[AppMetaKeys.projectFilter],
+              ),
             );
           });
 
@@ -122,6 +156,10 @@ class DriftSettingsStore implements SettingsStore {
   @override
   Future<void> setPhotosAsList(bool value) =>
       _put(AppMetaKeys.photosView, value ? 'list' : 'grid');
+
+  @override
+  Future<void> setProjectFilter(ProjectFilter value) =>
+      _put(AppMetaKeys.projectFilter, value.name);
 
   @override
   Future<String?> exportFolder() => _get(AppMetaKeys.exportFolder);
