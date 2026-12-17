@@ -1,8 +1,8 @@
 // End-to-end flows on an Android emulator (m1-design §8, m2-design §7,
 // m3-design §12): M1's photo editing, M2's viewing aids and export, and
 // M3's sync between two devices, M4's Ask AI (m4-design §7), M5's
-// print setup on the Mac (m5-design §7), and M6's Share photos
-// (m6-design §6).
+// print setup on the Mac (m5-design §7), M6's Share photos (m6-design
+// §6), and M7's project status (m7-design §6).
 //
 //   flutter test integration_test -d emulator-5554
 //   flutter test integration_test -d macos
@@ -50,6 +50,7 @@ import 'package:filbert/features/photos/domain/project_image.dart';
 import 'package:filbert/features/projects/data/project_repository.dart';
 import 'package:filbert/features/photo_viewer/photo_page.dart';
 import 'package:filbert/features/projects/domain/project.dart';
+import 'package:filbert/features/projects/ui/project_list_screen.dart';
 import 'package:filbert/features/projects/ui/project_name_field.dart';
 import 'package:filbert/features/sync/data/sync_controller.dart';
 import 'package:filbert/features/sync/data/sync_providers.dart';
@@ -653,6 +654,174 @@ void main() {
     );
     _phase('M6 done');
   });
+
+  testWidgets('M7: status from the chip, a final painting, completing with '
+      'the picker; the filter and covers on both devices after sync', (
+    tester,
+  ) async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final drive = FakeRemoteStore();
+    final phone = await _device('Pixel', drive);
+    final mac = await _device('Studio Mac', drive);
+
+    Future<void> addPhoto() async {
+      await _tap(tester, find.text('Add photo'));
+      await _chooseFromDevice(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> setStatus(ProjectStatus status) async {
+      await _tap(tester, find.byKey(const ValueKey('status-chip')));
+      await _tap(tester, find.byKey(ValueKey('status-${status.name}')));
+    }
+
+    // "Back", or "Back (Esc)" on the Mac's photo screen.
+    final backButton = find.byWidgetPredicate(
+      (w) => w is Tooltip && (w.message?.startsWith('Back') ?? false),
+    );
+    Future<void> back() async {
+      await _pumpUntil(tester, backButton);
+      // The photo screen's chrome hides itself after 3 s.
+      if (backButton.hitTestable().evaluate().isEmpty) {
+        await tester.tapAt(tester.getCenter(find.byType(PageView)));
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      await _tap(tester, backButton);
+    }
+
+    _phase('M7 the phone: a new project is To do');
+    await _show(tester, phone);
+    final harbour = await _newProject(tester, phone.container);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('status-chip')),
+        matching: find.text('To do'),
+      ),
+      findsOneWidget,
+    );
+    await phone.rename(harbour, 'Harbour');
+    await addPhoto();
+    await _waitFor(() async => (await phone.photos(harbour)).length == 1);
+    await addPhoto();
+    await _waitFor(() async => (await phone.photos(harbour)).length == 2);
+    expect((await phone.project(harbour))!.status, ProjectStatus.todo);
+
+    _phase('M7 In progress from the chip');
+    await setStatus(ProjectStatus.inProgress);
+    await _waitFor(
+      () async =>
+          (await phone.project(harbour))!.status == ProjectStatus.inProgress,
+    );
+
+    _phase('M7 the older photo as the final painting, still In progress');
+    final older = (await phone.photos(harbour)).last;
+    await _tap(tester, find.byKey(ValueKey(older.id)));
+    await _pumpUntil(tester, find.byType(PhotoScreen));
+    await _menu(tester, 'Set as final painting');
+    await _waitFor(
+      () async => (await phone.project(harbour))!.finalImageId == older.id,
+    );
+    expect((await phone.project(harbour))!.status, ProjectStatus.inProgress);
+    await back();
+    await _pumpUntil(tester, find.byKey(const ValueKey('final-badge')));
+
+    _phase('M7 a second project, completed with the picker');
+    await back();
+    final pears = await _newProject(tester, phone.container);
+    await phone.rename(pears, 'Pears');
+    await addPhoto();
+    await _waitFor(() async => (await phone.photos(pears)).length == 1);
+    final pearsPhoto = (await phone.photos(pears)).single;
+    await setStatus(ProjectStatus.completed);
+    await _pumpUntil(tester, find.text('Choose the final painting'));
+    await _tap(tester, find.byKey(ValueKey('final-pick-${pearsPhoto.id}')));
+    await _waitFor(() async {
+      final p = (await phone.project(pears))!;
+      return p.status == ProjectStatus.completed &&
+          p.finalImageId == pearsPhoto.id;
+    });
+
+    _phase('M7 the phone\'s Projects page: filter, check, covers');
+    await back();
+    await _expectProjectsPage(
+      tester,
+      all: ['Pears', 'Harbour'],
+      todo: [],
+      inProgress: ['Harbour'],
+      completed: ['Pears'],
+      covers: {'Harbour': older.id, 'Pears': pearsPhoto.id},
+    );
+
+    _phase('M7 sync; the Mac has both, filter its own (All)');
+    await phone.sync();
+    await mac.sync();
+    final onMac = (await mac.project(pears))!;
+    expect(onMac.status, ProjectStatus.completed);
+    expect(onMac.finalImageId, pearsPhoto.id);
+    expect((await mac.project(harbour))!.finalImageId, older.id);
+    await _show(tester, mac);
+    await _pumpUntil(tester, find.text('Harbour'));
+    await _pumpUntil(tester, find.text('Pears'));
+    expect(
+      tester.widgetList(find.byType(ProjectCard)),
+      hasLength(2),
+      reason: "the phone's Completed filter isn't synced",
+    );
+    await _expectProjectsPage(
+      tester,
+      all: ['Pears', 'Harbour'],
+      todo: [],
+      inProgress: ['Harbour'],
+      completed: ['Pears'],
+      covers: {'Harbour': older.id, 'Pears': pearsPhoto.id},
+    );
+    _phase('M7 done');
+  });
+}
+
+/// On the Projects page, starting from All: checks the cards each filter
+/// shows (in order), that only completed cards carry the check, and the
+/// covers; ends on Completed.
+Future<void> _expectProjectsPage(
+  WidgetTester tester, {
+  required List<String> all,
+  required List<String> todo,
+  required List<String> inProgress,
+  required List<String> completed,
+  required Map<String, String> covers,
+}) async {
+  final filter = find.byKey(const Key('project-filter'));
+  await _pumpUntil(tester, filter);
+  List<ProjectCard> cards() =>
+      tester.widgetList<ProjectCard>(find.byType(ProjectCard)).toList();
+  Future<void> expectShown(String label, List<String> names) async {
+    await _tap(tester, find.descendant(of: filter, matching: find.text(label)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect([for (final c in cards()) c.project.name], names, reason: label);
+  }
+
+  await expectShown('All', all);
+  for (final card in cards()) {
+    expect(
+      card.cover?.id,
+      covers[card.project.name],
+      reason: '${card.project.name} cover',
+    );
+    expect(
+      find.descendant(
+        of: find.byWidget(card),
+        matching: find.byKey(const Key('completed-mark')),
+      ),
+      card.project.status == ProjectStatus.completed
+          ? findsOneWidget
+          : findsNothing,
+      reason: '${card.project.name} check',
+    );
+  }
+  await expectShown('To do', todo);
+  if (todo.isEmpty) expect(find.text('No projects to do.'), findsOneWidget);
+  await expectShown('In progress', inProgress);
+  await expectShown('Completed', completed);
 }
 
 /// A JPEG's width and height, read from its header.
