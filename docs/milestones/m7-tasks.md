@@ -28,10 +28,11 @@ Nothing to set up. For the exit check (T4): sync signed in on the emulator (or B
   - Depends on: T1
   - *Result:* Brian changed the card marks: only a completed card is marked, with a check in a circle at the cover's top-left (placeholder too; read as "Completed"); To do and In progress cards have none. `ProjectFilter` (All / To do / In progress / Completed) joined `AppSettings` with `SettingsStore.setProjectFilter`, stored by name in `app_meta.project_filter`; unknown or missing reads as All. The Projects page shows a `SegmentedButton` above the grid once there's a project (labels only, scrolls sideways if narrow), filters the watched list in memory, and shows "No projects to do." / "No projects in progress." / "No completed projects." with New project still there. Checked on emulator-5554: the four labels fit on one line; the completed project's card showed its check; To do showed its empty message; Completed was still chosen after a force-stop and relaunch. The macOS debug build runs, but I couldn't take screenshots of it (computer use lacks macOS permissions), so the Mac look is Brian's to confirm. 8 new tests; 1008 pass.
 
-- [ ] **T4 — M7 flow and wrap-up**
+- [x] **T4 — M7 flow and wrap-up**
   - M7 flows in `app_flow_test.dart` on Android and macOS (§6); docs updated with what was built (HLD §4.1, §11).
   - *Done when:* all flows pass on the emulator and on macOS; Brian's exit check (m7-design, exit criteria), including a completed project syncing from Android to the Mac.
   - Depends on: T2, T3
+  - *Result:* The M7 flow (Android and macOS) runs two devices on the fake Drive. On the first: a new project reads To do; with two photos it's set In progress from the status chip; the older photo is set as the final painting from the photo screen (status unchanged, "Final" badge shown); a second project is completed, its photo picked in the dialog. On the Projects page each filter shows the right cards (To do empty with its message), only the completed card has the check, and each cover is the final painting. After sync the second device has both statuses and final paintings, its own filter still All, and the same views. All flows pass on macOS (7) and on the emulator (6, M5 skipped). Docs: HLD §11 M7 built; m7-design status and §6. Brian's exit check passed (2026-12-17): a project taken from To do to In progress to Completed on Android, its final painting picked, showed under Completed on the Mac after sync with that painting as its cover; the filter worked on both.
 
 ## Notes and later ideas
 

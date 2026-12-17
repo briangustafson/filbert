@@ -1,6 +1,6 @@
 # M7 Detailed Design — Project status
 
-Status: Agreed 2026-12-16; To do added 2026-12-16.
+Status: Implemented (2026-12-16); agreed 2026-12-16, To do added 2026-12-16.
 Parent docs: [high-level-design.md](../high-level-design.md) · [engineering-guidelines.md](../engineering-guidelines.md) · [m1-design.md](m1-design.md) · [m3-design.md](m3-design.md)
 
 M7 gives each project a status — **To do**, **In progress** or **Completed** — lets the painter pick which photo is the final painting, and on the Projects page show all projects or only those with one status. A new project starts as To do (Brian, 2026-12-16). Brian simplified the HLD's "Notebook" (2026-12-16): no separate final notes (the project's one Notes field serves), and search, labels and a timeline are left for later (§9).
@@ -139,8 +139,8 @@ Migration `from4To5` adds the two columns; existing projects are in progress wit
 
 - **Unit:** the migration 4 → 5 (drift's generated schema tests); the record codec round trip for version 2 and the 1 → 2 migration; `coverOf` with a final painting (live, deleted, also the reference); `setStatus` and `setAsFinal` (wrong project, clearing, restore after delete); the filter's persistence.
 - **Widget:** the status chip and its menu, the current status checked; the picker's three outcomes; no picker when a final painting is set or there are no photos; the viewer's set/clear items; the badge; the completed card's check and cover; the filter's four views and empty messages; the conflict card's Status and Final painting.
-- **Integration (`app_flow_test.dart`, both platforms):** a new project is To do; set it to In progress from the status chip and set a final painting on it; mark another completed, picking its final painting in the dialog; check the cards' covers and the completed check; switch the filter through all four.
-- **Sync:** a completed project with a final painting syncs to the other device with both fields (engine fake, as M3's tests do); checked between the emulator and the Mac at the exit check.
+- **Integration (`app_flow_test.dart`, both platforms):** one M7 flow with two devices sharing the fake Drive, as in M3. On the first: a new project reads To do; with two photos, In progress from the status chip; the older photo set as the final painting from the photo screen (still In progress, "Final" badge shown); a second project with one photo set to Completed, its photo picked in "Choose the final painting". On the Projects page: All / To do (empty, "No projects to do.") / In progress / Completed each show the right cards, only the completed card has the check, and each cover is its final painting. After sync the second device has both statuses and final paintings, its filter still All (not synced), and the same filter views, check and covers.
+- **Sync:** a completed project with a final painting syncs to the other device with both fields (in the M7 flow above, with the fake Drive); checked between the emulator and the Mac at the exit check.
 
 ---
 

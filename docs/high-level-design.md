@@ -408,7 +408,8 @@ Each milestone ends with a usable, shippable app on its platforms. Detailed desi
 - The project's one Notes field serves after finishing too (no separate final notes).
 - Projects page filter: All / To do / In progress / Completed; the final painting becomes the cover.
 - Simplified 2026-12-16 from "Notebook": search, labels and a timeline view are later ideas.
-- Detailed design: [m7-design.md](milestones/m7-design.md).
+- A status chip beside the size chip on the project screen; **Set as final painting** in the photo screen's menu, with a "Final" badge on that photo; a check on completed projects' cards; the filter remembered per device.
+- Detailed design: [m7-design.md](milestones/m7-design.md). Built 2026-12-16.
 
 ### M8 — Project backup
 
